@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "general-machines": {
+      "type": "http",
+      "url": "https://generalmachines.ai/hiring/mcp/"
+    }
+  }
+}

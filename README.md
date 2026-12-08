@@ -1,9 +1,32 @@
-# gm-assignment
+# Plot study: Bangkok zone ย.9
 
-Browser tool for the General Machines assignment. Live at https://gm.menma.me, write-up at https://gm.menma.me/writeup.
+Draw a plot on the map and see the rules that apply, the space a building may fill, and designs that fit, each with a pass/fail checklist. Built for the General Machines assignment.
+
+Live at https://gm.menma.me. Write-up and decisions log at https://gm.menma.me/writeup.
+
+## Run it
 
 ```bash
 npm install
 npm run dev      # local dev server
+npm test         # rule engine tests, including 600 random plots
 npm run build    # renders WRITEUP.md, type-checks, builds to dist/
 ```
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/core/rules.ts` | Rule values with their clause references |
+| `src/core/geom.ts` | Polygon maths on an integer grid (Clipper2) |
+| `src/core/analyse.ts` | Allowed space, designs and the checklist for one plot |
+| `src/core/*.test.ts` | Worked example, edge cases and a randomised test |
+| `src/app/` | Map, 3D scene and side panel |
+| `scripts/bake-site.mjs` | Downloads OpenStreetMap surroundings per ย.9 block into `public/data/site/` |
+| `data/zones/` | ย.9 block outlines with the checks run on them |
+
+## Sources
+
+Rules: Bangkok Comprehensive Plan 2013 (clause 16), Bangkok Building Control Ordinance 2001 (clauses 49 to 55), Ministerial Regulation 33. Surroundings © OpenStreetMap contributors (ODbL). Base map: OpenFreeMap.
+
+This is a first-pass study, not a permit check. Limits are listed in the write-up.

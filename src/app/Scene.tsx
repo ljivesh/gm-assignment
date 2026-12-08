@@ -113,7 +113,7 @@ function Building({ design }: { design: Design }) {
   return (
     <>
       <mesh geometry={mass} castShadow receiveShadow>
-        <meshStandardMaterial color="#f08c4a" roughness={0.75} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#f08c4a" roughness={0.75} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
       </mesh>
       <lineSegments geometry={lines}><lineBasicMaterial color="#7a2e0b" transparent opacity={0.55} /></lineSegments>
       <Html position={[tc.x, top.z1 + 2, -tc.y]} center zIndexRange={[5, 0]} className="tag tag-height">

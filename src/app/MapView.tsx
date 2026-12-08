@@ -38,6 +38,16 @@ export default function MapView(props: Props) {
   const draft = useRef<LngLat[]>([]);
   const cursor = useRef<LngLat | null>(null);
 
+  const fit = (duration: number) => {
+    const map = mapRef.current;
+    const c = live.current.corners;
+    if (!map || c.length < 3) return;
+    const b = new maplibregl.LngLatBounds(c[0] as [number, number], c[0] as [number, number]);
+    for (const p of c) b.extend(p as [number, number]);
+    const small = (el.current?.clientWidth ?? 999) < 420;
+    map.fitBounds(b, { padding: small ? 34 : 110, maxZoom: 18.2, duration });
+  };
+
   const render = () => {
     const map = mapRef.current;
     if (!map || !ready.current) return;
@@ -172,7 +182,14 @@ export default function MapView(props: Props) {
       if (e.key === "Backspace" && draft.current.length) { draft.current = draft.current.slice(0, -1); render(); }
     };
     window.addEventListener("keydown", key);
-    const ro = new ResizeObserver(() => map.resize());
+    // The map is shown large or as a small inset; when its box changes that much, frame the plot again.
+    let lastW = el.current!.clientWidth;
+    const ro = new ResizeObserver(() => {
+      map.resize();
+      const w = el.current?.clientWidth ?? 0;
+      if (w && lastW && (w > lastW * 1.6 || w < lastW / 1.6)) fit(0);
+      if (w) lastW = w;
+    });
     ro.observe(el.current!);
     return () => { window.removeEventListener("keydown", key); ro.disconnect(); ready.current = false; map.remove(); mapRef.current = null; };
     // The map is created once; handlers read the latest props through `live`.
@@ -188,14 +205,7 @@ export default function MapView(props: Props) {
     if (ready.current) apply(); else map.once("load", apply);
   }, [props.zones]);
 
-  useEffect(() => {
-    const map = mapRef.current;
-    const c = live.current.corners;
-    if (!map || c.length < 3) return;
-    const b = new maplibregl.LngLatBounds(c[0] as [number, number], c[0] as [number, number]);
-    for (const p of c) b.extend(p as [number, number]);
-    map.fitBounds(b, { padding: 110, maxZoom: 18.2, duration: 600 });
-  }, [props.focusKey]);
+  useEffect(() => { fit(600); }, [props.focusKey]);
 
   return <div ref={el} className="map" />;
 }

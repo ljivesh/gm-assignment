@@ -66,5 +66,6 @@ No questions are answered, so each call is written down here with the time it wa
 | 2026-12-08 14:50 | A plot outside ย.9, or across its boundary, gets no result. | Other zones have other limits. No answer is better than a wrong one. |
 | 2026-12-08 15:00 | Floor areas are stated to 0.1 m² and the schedule sums exactly to the total. | The brief asks that floor areas add up; rounding each row separately would leave a visible mismatch. |
 | 2026-12-08 15:00 | When several floor counts give the same floor area, the mid-rise takes the most floors (more open ground) and the tall design the fewest (lowest building that uses the area). | A rule was needed for ties; without one a large plot got a one-storey "mid-rise". |
+| 2026-12-08 16:39 | Interface reworked: four guided steps over the map (plot, road, building, results), then a workspace with inputs and designs on the left, the 3D view in the centre with the map as a swappable inset, and the checklist, floor areas and rules on the right. Built with Tailwind and shadcn/ui. | One long side panel hid the order of the inputs and squeezed the 3D view. A fresh visit now starts at step one; a shared link opens on its results. |
 
 Times from 14:25 on are to the nearest five minutes.

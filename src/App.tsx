@@ -2,19 +2,34 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyse } from "./core/analyse";
 import { centroid, makeProjection, type LngLat } from "./core/geom";
 import { STATION_RADIUS, type UseType } from "./core/rules";
+import { Box, Crosshair, Layers, Maximize2 } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { PanelEdge, Show } from "./app/Inputs";
+import Inspector from "./app/Inspector";
+import LeftPanel from "./app/LeftPanel";
 import MapView from "./app/MapView";
-import Panel, { type PanelEdge, type Show } from "./app/Panel";
 import Scene from "./app/Scene";
+import StepFlow from "./app/StepFlow";
+import TopBar, { type Step } from "./app/TopBar";
 import { loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
 import { decode, encode, EXAMPLE, type Study } from "./app/state";
 
 const DEFAULT_WIDTH = 10;
+const EMPTY: Study = { corners: [], choices: [], use: "condo", floorHeight: 3.2, station: null };
+const FULL = "absolute inset-0";
+const INSET = "absolute bottom-3 left-3 z-10 h-[190px] w-[270px] overflow-hidden rounded-lg border bg-card shadow-lg";
 
 export default function App() {
   const [zones, setZones] = useState<{ blocks: ZoneBlock[]; geojson: unknown } | null>(null);
   const [zonesError, setZonesError] = useState(false);
-  const [study, setStudy] = useState<Study>(() => decode(window.location.hash) ?? EXAMPLE);
-  const [drawing, setDrawing] = useState(false);
+  // A link opens straight on its results; a fresh visit starts at step one with the pen ready.
+  const [linked] = useState(() => decode(window.location.hash));
+  const [study, setStudy] = useState<Study>(linked ?? EMPTY);
+  const [step, setStep] = useState<Step>(linked ? "results" : "plot");
+  const [drawing, setDrawing] = useState(!linked);
+  const [mainView, setMainView] = useState<"3d" | "map">("3d");
   const [site, setSite] = useState<Site | null>(null);
   const [designId, setDesignId] = useState<string | null>(null);
   const [show, setShow] = useState<Show>({ setbacks: true, height: true, envelope: true, design: true });
@@ -26,7 +41,7 @@ export default function App() {
     const onHash = () => {
       const next = decode(window.location.hash);
       if (!next) return;
-      setDrawing(false); setStudy(next); setDesignId(null); setFocusKey((k) => k + 1);
+      setDrawing(false); setStudy(next); setDesignId(null); setStep("results"); setFocusKey((k) => k + 1);
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -105,42 +120,123 @@ export default function App() {
     setChoice(i, e.road ? { road: false, width: 0 } : { road: true, width: e.width || DEFAULT_WIDTH });
   };
 
+
+  // ---- where the user is in the flow ----------------------------------------------------------------
+  const hasPlot = study.corners.length >= 3;
+  const plotProblem = !hasPlot ? null
+    : !zones ? (zonesError ? "The zone map failed to load. Reload the page." : "Loading the zone map…")
+    : status === "outside" ? "This plot is outside zone ย.9. The tool only covers ย.9 land, shaded brown on the map. Other zones have different limits, so no result is shown rather than a wrong one."
+    : status === "partial" ? `Part of this plot lies outside zone ย.9${block ? ` (block ${block.subzone})` : ""}. Move the corners inside the shaded area; a plot across two zones is assessed zone by zone, which this tool does not do.`
+    : result && !result.ok && result.maxFloorArea === 0 ? result.problems[0] ?? null
+    : null;
+  const plotOk = hasPlot && status === "ready" && !plotProblem;
+  const roadOk = edges.some((e) => e.road);
+  const reach = !plotOk ? 0 : !roadOk ? 1 : 3;
+  const results = step === "results";
+  const notice = !results ? null
+    : !plotOk ? { text: plotProblem ?? "There is no plot yet. Draw one on the map.", action: "Go to the plot step", to: "plot" as Step }
+    : !roadOk ? { text: "No edge of the plot is marked as facing a public road. Setbacks and height are measured from it.", action: "Go to the road step", to: "road" as Step }
+    : null;
+
+  const goTo = (s: Step) => {
+    setDrawing(s === "plot" && !hasPlot);
+    if (s === "results" && step !== "results") { setMainView("3d"); setFocusKey((k) => k + 1); }
+    setStep(s);
+  };
+  const loadExample = () => { setDrawing(false); setStudy(EXAMPLE); setDesignId(null); setStep("results"); setMainView("3d"); setFocusKey((k) => k + 1); };
+  const inputs = {
+    edges, station, nearStation, stationManual: study.station !== null, use: study.use, floorHeight: study.floorHeight,
+    onUse: (use: UseType) => setStudy((s) => ({ ...s, use })),
+    onFloorHeight: (floorHeight: number) => setStudy((s) => ({ ...s, floorHeight })),
+    onWidth: (i: number, w: number) => setChoice(i, { road: true, width: w }),
+    onResetEdge: (i: number) => setChoice(i, null),
+    onStation: (v: boolean | null) => setStudy((s) => ({ ...s, station: v })),
+  };
+  const mapLarge = !results || mainView === "map";
+  const shown = [show.envelope && "envelope", show.design && "design"].filter(Boolean) as string[];
+  const applied = [show.setbacks && "setbacks", show.height && "height"].filter(Boolean) as string[];
+  const swap = (label: string) => (
+    <Button size="icon" variant="outline" className="absolute left-1.5 top-1.5 z-10 size-7 bg-card" title={label} aria-label={label} onClick={() => setMainView((v) => (v === "3d" ? "map" : "3d"))}>
+      <Maximize2 className="size-3.5" />
+    </Button>
+  );
+
   return (
-    <div className="app">
-      <Panel
-        status={status} blockName={block?.subzone ?? null} hasSite={!!siteHere} result={result} design={design} edges={edges}
-        use={study.use} floorHeight={study.floorHeight} station={station} nearStation={nearStation} stationManual={study.station !== null}
-        show={show} drawing={drawing}
-        onUse={(use: UseType) => setStudy((s) => ({ ...s, use }))}
-        onFloorHeight={(floorHeight) => setStudy((s) => ({ ...s, floorHeight }))}
-        onWidth={(i, w) => setChoice(i, { road: true, width: w })}
-        onResetEdge={(i) => setChoice(i, null)}
-        onStation={(v) => setStudy((s) => ({ ...s, station: v }))}
-        onShow={setShow} onDesign={setDesignId}
-        onDraw={() => setDrawing((d) => !d)}
-        onExample={() => { setDrawing(false); setStudy(EXAMPLE); setDesignId(null); setFocusKey((k) => k + 1); }}
-      />
-      <main className="views">
-        <div className="view">
-          <MapView
-            zones={zones?.geojson ?? null} corners={study.corners} edges={edges} drawing={drawing} focusKey={focusKey}
-            onCorners={onCorners} onInsert={onInsert} onDelete={onDelete} onToggleEdge={onToggleEdge}
-            onDrawingDone={() => setDrawing(false)}
-          />
-          <div className="caption">Map · drag corners to reshape, click an edge to set the road side, right-click a corner to remove it</div>
-          {zonesError && <div className="banner">Zone data failed to load. Reload the page.</div>}
-        </div>
-        <div className="view">
-          <Scene
-            site={siteHere} plot={status === "empty" || drawing ? [] : plot} edges={edges} envelope={envelope} design={design}
-            showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey}
-          />
-          <div className="caption">3D · drag to orbit, scroll to zoom, right-drag to pan · pale buildings have estimated heights</div>
-          {status === "ready" && study.corners.length >= 3 && !drawing && (
-            <button className="btn recenter" onClick={() => setFocusKey((k) => k + 1)}>Recentre</button>
+    <div className="flex h-full flex-col">
+      <TopBar step={step} reach={reach} canCopy={hasPlot} onStep={goTo} onExample={loadExample} />
+      <div className={cn("flex min-h-0 flex-1", results && "flex-col overflow-y-auto lg:flex-row lg:overflow-hidden")}>
+        {results && (
+          <LeftPanel result={result} design={design} blockName={block?.subzone ?? null} hasSite={!!siteHere} {...inputs} onDesign={setDesignId} onStep={goTo} />
+        )}
+
+        <main className={cn("relative min-w-0 flex-1 overflow-hidden", results && "order-first h-[62vh] shrink-0 lg:order-none lg:h-auto lg:shrink")}>
+          <div className={mapLarge ? FULL : cn(INSET, "map-inset")}>
+            <MapView
+              zones={zones?.geojson ?? null} corners={study.corners} edges={edges} drawing={drawing} focusKey={focusKey}
+              onCorners={onCorners} onInsert={onInsert} onDelete={onDelete} onToggleEdge={onToggleEdge}
+              onDrawingDone={() => setDrawing(false)}
+            />
+            {!mapLarge && swap("Make the map large to edit the plot")}
+          </div>
+
+          {results && (
+            <div className={mainView === "3d" ? FULL : INSET}>
+              <Scene
+                site={siteHere} plot={status === "empty" || drawing ? [] : plot} edges={edges} envelope={envelope} design={design}
+                showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey}
+              />
+              {mainView === "map" && swap("Make the 3D view large")}
+            </div>
           )}
-        </div>
-      </main>
+
+          {!results && (
+            <StepFlow
+              step={step as Exclude<Step, "results">} drawing={drawing} hasPlot={hasPlot} plotArea={result?.plotArea ?? null}
+              blockName={block?.subzone ?? null} plotProblem={plotProblem} {...inputs}
+              onDraw={() => setDrawing((d) => !d)} onExample={loadExample} onStep={goTo}
+            />
+          )}
+
+          {results && (
+            <>
+              <div className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-lg border bg-card/95 p-1 shadow-md backdrop-blur">
+                <ToggleGroup type="multiple" size="sm" value={shown} onValueChange={(v) => setShow((s) => ({ ...s, envelope: v.includes("envelope"), design: v.includes("design") }))} aria-label="Show in 3D">
+                  <ToggleGroupItem value="envelope" className="gap-1.5 px-2.5 text-[13px] data-[state=on]:bg-space/10 data-[state=on]:text-space" title="Show the space a building may fill"><Layers className="size-3.5" />Allowed space</ToggleGroupItem>
+                  <ToggleGroupItem value="design" className="gap-1.5 px-2.5 text-[13px] data-[state=on]:bg-brand/10 data-[state=on]:text-brand" title="Show the selected design"><Box className="size-3.5" />Design</ToggleGroupItem>
+                </ToggleGroup>
+                <span className="h-5 w-px shrink-0 bg-border" />
+                <span className="shrink-0 pl-1 text-xs text-muted-foreground">Rules applied</span>
+                <ToggleGroup type="multiple" size="sm" value={applied} onValueChange={(v) => setShow((s) => ({ ...s, setbacks: v.includes("setbacks"), height: v.includes("height") }))} aria-label="Rules applied to the allowed space">
+                  <ToggleGroupItem value="setbacks" className="px-2.5 text-[13px] data-[state=on]:bg-primary/10" title="Switch the setbacks off to see what they remove">Setbacks</ToggleGroupItem>
+                  <ToggleGroupItem value="height" className="px-2.5 text-[13px] data-[state=on]:bg-primary/10" title="Switch the road height rule off to see what it removes">Road height</ToggleGroupItem>
+                </ToggleGroup>
+                <span className="h-5 w-px shrink-0 bg-border" />
+                <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2.5 text-[13px]" onClick={() => setFocusKey((k) => k + 1)}><Crosshair className="size-3.5" />Recentre</Button>
+              </div>
+              {(!show.setbacks || !show.height) && (
+                <div className="absolute left-1/2 top-[3.75rem] z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground shadow">
+                  Showing the space without {!show.setbacks && !show.height ? "setbacks or the road height rule" : !show.setbacks ? "setbacks" : "the road height rule"}. Designs still obey every rule.
+                </div>
+              )}
+              {mainView === "map" && (
+                <div className="pointer-events-none absolute bottom-10 right-3 z-10 hidden rounded-lg border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-md backdrop-blur sm:block">
+                  Drag a corner to reshape · click an edge to mark or unmark the road · right-click a corner to remove it
+                </div>
+              )}
+              <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden rounded-lg border bg-card/95 px-3 py-2 text-xs shadow-md backdrop-blur", mainView === "3d" && "sm:block")}>
+                <div className="flex items-center gap-2"><span className="size-2.5 rounded-sm border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
+                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm bg-[#f08c4a]" />Selected design</div>
+                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm bg-brand" />Road edge</div>
+                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm border bg-[#f0eee9]" />Paler buildings: height estimated</div>
+                <div className="mt-1.5 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
+              </div>
+            </>
+          )}
+          {zonesError && <div className="absolute inset-x-3 bottom-10 z-20 rounded-md bg-destructive px-3 py-2 text-white">Zone data failed to load. Reload the page.</div>}
+        </main>
+
+        {results && <Inspector result={result} design={design} notice={notice} onFix={() => notice && goTo(notice.to)} />}
+      </div>
     </div>
   );
 }

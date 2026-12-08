@@ -42,7 +42,8 @@ function buildingHeight(t, area) {
 
 async function overpass(query) {
   let lastErr;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 20000)); // the public servers rate-limit
     const ep = ENDPOINTS[attempt % ENDPOINTS.length];
     try {
       const res = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "site-bake/0.1" }, signal: AbortSignal.timeout(150000) });
@@ -78,7 +79,9 @@ for (let i = 0; i < zones.features.length; i++) {
   const bb = `${lat0 - dLat},${lon0 - dLon},${lat1 + dLat},${lon1 + dLon}`;
   const sLat = STATION_MARGIN_M / 110574, sLon = STATION_MARGIN_M / (111320 * cos0);
   const sb = `${lat0 - sLat},${lon0 - sLon},${lat1 + sLat},${lon1 + sLon}`;
-  const els = await overpass(`[out:json][timeout:120];(way["building"](${bb});relation["building"](${bb});way["highway"](${bb}););out tags geom;(nwr["railway"="station"](${sb});nwr["public_transport"="station"]["station"](${sb}););out tags center;`);
+  await new Promise((r) => setTimeout(r, 5000));
+  let els;
+  try { els = await overpass(`[out:json][timeout:120];(way["building"](${bb});relation["building"](${bb});way["highway"](${bb}););out tags geom;(nwr["railway"="station"](${sb});nwr["public_transport"="station"]["station"](${sb}););out tags center;`); } catch (e) { console.error(id, "failed:", String(e).slice(0, 80)); continue; }
 
   const q = (v) => Math.round(v * 10); // decimetres
   const buildings = [], roads = [], stations = [], seenStation = new Set();

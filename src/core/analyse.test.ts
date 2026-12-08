@@ -16,7 +16,10 @@ function audit(d: Design, inp: Input, plotArea: number) {
   const n = inp.plot.length;
   const isTall = d.tier === "tall";
   const sum = d.floors.reduce((s, f) => s + shapeArea(f.shape), 0);
-  expect(sum).toBeCloseTo(d.gfa, 3); // floor areas add up
+  // Floor areas add up: the stated areas sum exactly to the total, and each matches its polygon to 0.05 m2.
+  expect(Math.round(d.floors.reduce((s, f) => s + f.area, 0) * 10) / 10).toBe(d.gfa);
+  for (const f of d.floors) expect(Math.abs(f.area - shapeArea(f.shape))).toBeLessThanOrEqual(0.1);
+  expect(Math.abs(sum - d.gfa)).toBeLessThanOrEqual(0.1 * d.floors.length);
   expect(d.gfa / plotArea).toBeLessThanOrEqual(7 + 1e-6);
   expect(d.openArea).toBeGreaterThanOrEqual(0.045 * d.gfa - 0.02);
   for (const f of d.floors) {

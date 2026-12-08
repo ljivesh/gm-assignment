@@ -202,12 +202,12 @@ export default function Panel(p: Props) {
                     <tr key={r.from}>
                       <td>{r.from === r.to ? r.from : `${r.from} to ${r.to}`}</td>
                       <td>{n1(r.z1)} m</td>
-                      <td>{n0(r.area)} m²</td>
-                      <td>{n0(r.area * (r.to - r.from + 1))} m²</td>
+                      <td>{n1(r.area)} m²</td>
+                      <td>{n1(Math.round(r.area * (r.to - r.from + 1) * 10) / 10)} m²</td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr><td colSpan={3}>Total floor area</td><td>{n0(design.gfa)} m²</td></tr></tfoot>
+                <tfoot><tr><td colSpan={3}>Total floor area</td><td>{n1(design.gfa)} m²</td></tr></tfoot>
               </table>
             </section>
           )}

@@ -1,4 +1,4 @@
-// Planar geometry in metres. Polygon booleans and offsets go through Clipper2 on a millimetre integer grid.
+// Planar geometry in metres. Polygon booleans and offsets go through Clipper2 on a 0.1 mm integer grid.
 import {
   areaPaths,
   difference,
@@ -17,7 +17,7 @@ export type Ring = Pt[];
 export type Shape = Ring[];
 export type LngLat = [number, number];
 
-const S = 1000; // millimetres
+const S = 10000; // tenths of a millimetre: fine enough that a plate sized to a target area lands within 0.01 m2 of it
 /** Arc approximation error for round offsets, in metres. Strips are padded by the same amount so they never fall short. */
 export const ARC_TOL = 0.002;
 
@@ -50,7 +50,7 @@ export function stripNear(a: Pt, b: Pt, d: number): Shape {
 }
 
 /** All points within perpendicular distance d of the infinite line through a-b. */
-export function bandAlong(a: Pt, b: Pt, d: number, reach = 5000): Shape {
+export function bandAlong(a: Pt, b: Pt, d: number, reach = 2000): Shape {
   if (d <= 0) return [];
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (len < 1e-6) return [];
@@ -67,10 +67,10 @@ export function bandAlong(a: Pt, b: Pt, d: number, reach = 5000): Shape {
   ])];
 }
 
-/** Shrink a shape inwards by d. */
+/** Shrink a shape inwards by d. Used to size designs, not to enforce a rule, so its arcs can be coarse: the result always lies inside s. */
 export function inset(s: Shape, d: number): Shape {
   if (d <= 0 || s.length === 0) return s;
-  return fromC(inflatePaths(toC(s), -d * S, JoinType.Round, EndType.Polygon, 2, ARC_TOL * S));
+  return fromC(inflatePaths(toC(s), -d * S, JoinType.Round, EndType.Polygon, 2, 0.03 * S));
 }
 
 /** The largest outer ring of a shape, as its own shape (holes dropped). Empty if there is none. */
@@ -85,15 +85,23 @@ export function largestPiece(s: Shape): Shape {
 
 /** Shrink a shape inwards until its area is at most target. Returns the shape unchanged if it already fits. */
 export function shrinkToArea(s: Shape, target: number): Shape {
-  if (shapeArea(s) <= target) return s;
+  const area = shapeArea(s);
+  if (area <= target) return s;
   if (target <= 0) return [];
-  let lo = 0, hi = 1;
-  while (shapeArea(inset(s, hi)) > target && hi < 2000) hi *= 2;
-  for (let i = 0; i < 22; i++) {
-    const mid = (lo + hi) / 2;
-    if (shapeArea(inset(s, mid)) > target) lo = mid; else hi = mid;
+  // First guess: the area to lose spread along the perimeter. Then bracket and bisect down to the grid.
+  const perimeter = s.reduce((sum, r) => sum + r.reduce((t, p, i) => t + Math.hypot(r[(i + 1) % r.length].x - p.x, r[(i + 1) % r.length].y - p.y), 0), 0);
+  let lo = 0, hi = Math.max((area - target) / Math.max(perimeter, 1), 0.001);
+  let best = inset(s, hi), aLo = area, aHi = shapeArea(best);
+  while (aHi > target && hi < 2000) { lo = hi; aLo = aHi; hi *= 2; best = inset(s, hi); aHi = shapeArea(best); }
+  for (let i = 0; i < 30 && hi - lo > 0.5 / S && target - aHi >= 0.004; i++) {
+    // Area falls smoothly as the inset grows, so interpolate; every third step halves the bracket as a safeguard.
+    const guess = i % 3 === 2 ? 0.5 : (aLo - target) / Math.max(aLo - aHi, 1e-9);
+    const mid = lo + (hi - lo) * Math.min(0.98, Math.max(0.02, guess));
+    const t = inset(s, mid);
+    const a = shapeArea(t);
+    if (a > target) { lo = mid; aLo = a; } else { hi = mid; aHi = a; best = t; }
   }
-  return largestPiece(inset(s, hi));
+  return largestPiece(best);
 }
 
 export function distPtSeg(p: Pt, a: Pt, b: Pt): number {

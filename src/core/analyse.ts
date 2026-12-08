@@ -2,7 +2,6 @@
 import {
   distPtLine,
   distShapeSeg,
-  inset,
   intersectShapes,
   largestPiece,
   orient,
@@ -92,11 +91,38 @@ const MAX_FLOORS = 90;
 const ENVELOPE_TOP = 160; // m: the allowed space is drawn up to here
 const TOL = 0.005;
 
+/**
+ * Floor areas are counted in tenths of a square metre so the schedule adds up exactly as printed. A plate is rounded
+ * to the nearest tenth but never above the limit it was sized to.
+ */
+const claim = (a: number, cap = Infinity) => Math.min(Math.round(a * 10) / 10, Math.floor(cap * 10 + 1e-6) / 10);
+
 const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 const m2 = (n: number) => `${fmt(n)} m²`;
 const m = (n: number, d = 1) => `${fmt(n, d)} m`;
 
+/**
+ * Analyse a plot. The work is done in a frame centred on the plot, which keeps the integer geometry small and exact
+ * wherever the plot sits in its block; shapes are moved back before they are returned.
+ */
 export function analyse(input: Input): Result {
+  const ok = input.plot.length > 0 && input.plot.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  if (!ok) return analyseLocal(input);
+  const ox = Math.round(input.plot.reduce((s, p) => s + p.x, 0) / input.plot.length);
+  const oy = Math.round(input.plot.reduce((s, p) => s + p.y, 0) / input.plot.length);
+  const res = analyseLocal({ ...input, plot: input.plot.map((p) => ({ x: p.x - ox, y: p.y - oy })) });
+  const moved = new Map<Shape, Shape>();
+  const back = (s: Shape): Shape => {
+    let t = moved.get(s);
+    if (!t) { t = s.map((r) => r.map((p) => ({ x: p.x + ox, y: p.y + oy }))); moved.set(s, t); }
+    return t;
+  };
+  for (const sl of [...res.envelope.low, ...res.envelope.tall]) sl.shape = back(sl.shape);
+  for (const d of res.designs) for (const f of d.floors) f.shape = back(f.shape);
+  return res;
+}
+
+function analyseLocal(input: Input): Result {
   const { use, floorHeight: fh, nearStation } = input;
   const show = input.show ?? { setbacks: true, height: true };
   const n = input.plot.length;
@@ -192,7 +218,7 @@ export function analyse(input: Input): Result {
     Math.min(plotArea * (1 - open), gfaCap / floors, plotArea / (1 + Y9.osr * floors));
 
   const finish = (id: string, name: string, blurb: string, tier: Tier, floors: Floor[]): Design => {
-    const gfa = floors.reduce((s, f) => s + f.area, 0);
+    const gfa = Math.round(floors.reduce((s, f) => s + f.area, 0) * 10) / 10;
     const footprintArea = shapeArea(unionShapes(floors.flatMap((f) => f.shape.map(orient))));
     const height = floors.length ? floors[floors.length - 1].z1 : 0;
     const d: Design = {
@@ -207,19 +233,23 @@ export function analyse(input: Input): Result {
   const uniform = (isTall: boolean, floors: number, gfaCap: number, open: number): Floor[] | null => {
     const raw = largestPiece(allowedAt(isTall, floors * fh));
     if (shapeArea(raw) < MIN_PLATE) return null;
-    const plate = shrinkToArea(raw, plateCap(floors, gfaCap, open));
-    const area = shapeArea(plate);
+    const cap = plateCap(floors, gfaCap, open);
+    const plate = shrinkToArea(raw, cap);
+    const area = claim(shapeArea(plate), cap);
     if (area < MIN_PLATE) return null;
     return Array.from({ length: floors }, (_, k) => ({ level: k + 1, z0: k * fh, z1: (k + 1) * fh, shape: plate, area }));
   };
-  /** Floor count that yields the most floor area for a uniform block; fewest floors on a tie. */
+  /**
+   * Floor count that yields the most floor area for a uniform block. On a tie the tall tier takes the fewest floors
+   * (the lowest building that uses the area); the low tier takes the most, which leaves more of the plot open.
+   */
   const bestUniform = (isTall: boolean, from: number, to: number, gfaCap: number, open: number, stopAtCap: boolean) => {
     let best = 0, bestG = 0;
     for (let k = from; k <= to; k++) {
       const a = shapeArea(largestPiece(allowedAt(isTall, k * fh)));
       if (a < MIN_PLATE) break;
       const g = k * Math.min(a, plateCap(k, gfaCap, open));
-      if (g > bestG * 1.0005) { bestG = g; best = k; }
+      if (g > bestG * 1.0005 || (!isTall && g >= bestG * 0.9995)) { bestG = Math.max(g, bestG); best = k; }
       if (stopAtCap && g >= gfaCap * 0.9995) break;
     }
     return best;
@@ -232,7 +262,7 @@ export function analyse(input: Input): Result {
   const nBlock = bestUniform(false, 1, lowFloorsMax, lowCap, openShare, false);
   const block = nBlock ? uniform(false, nBlock, lowCap, openShare) : null;
   if (block) {
-    designs.push(finish("midrise", "Mid-rise block", `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${nBlock} floors at the largest footprint the open-space rules allow.`, "low", block));
+    designs.push(finish("midrise", "Mid-rise block", `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${nBlock} ${nBlock === 1 ? "floor" : "floors"}, ${block[0].area * nBlock >= lowCap - 1 && lowCap >= XL_AREA - 1 ? "held just under the 10,000 m² class limit" : "at the largest footprint the rules allow"}.`, "low", block));
   }
   const gardenOpen = Math.max(openShare + 0.2, 0.5);
   const nGarden = bestUniform(false, 1, lowFloorsMax, lowCap, gardenOpen, false);
@@ -249,7 +279,7 @@ export function analyse(input: Input): Result {
       const nTower = bestUniform(true, nMin, MAX_FLOORS, tallCap, openShare, true);
       const tower = nTower ? uniform(true, nTower, tallCap, openShare) : null;
       if (tower) {
-        designs.push(finish("tower", "Tower", `Goes past 23 m, so it keeps 6 m from every boundary. ${nTower} floors on one plate set back far enough from the road to reach full height.`, "tall", tower));
+        designs.push(finish("tower", "Tower", `Tall or extra-large class, so it keeps 6 m from every boundary. ${nTower} floors on one repeated plate, set back far enough from the road to reach full height.`, "tall", tower));
       }
       const stepped = steppedTower(tallCap);
       if (stepped && stepped.length && (!tower || stepped.length !== tower.length)) {
@@ -260,18 +290,23 @@ export function analyse(input: Input): Result {
 
   function steppedTower(gfaCap: number): Floor[] | null {
     const GROUP = 4;
-    const build = (d: number): Floor[] => {
+    /** Floors stacked from a ground plate that covers at most `cover` of the plot; each group sits inside the one below. */
+    const build = (cover: number): Floor[] => {
       const floors: Floor[] = [];
-      let prev: Shape | null = null, total = 0;
+      let prev: Shape | null = null, total = 0, group: Shape = [], groupArea = 0;
       for (let k = 1; k <= MAX_FLOORS; k++) {
-        const groupTop = Math.ceil(k / GROUP) * GROUP;
-        let plate = largestPiece(inset(allowedAt(true, groupTop * fh), d));
-        if (prev) plate = largestPiece(intersectShapes(plate, prev));
-        let area = shapeArea(plate);
+        if ((k - 1) % GROUP === 0) {
+          const groupTop = Math.ceil(k / GROUP) * GROUP;
+          group = largestPiece(allowedAt(true, groupTop * fh));
+          group = prev ? largestPiece(intersectShapes(group, prev)) : shrinkToArea(group, cover * plotArea - 0.1);
+          groupArea = claim(shapeArea(group));
+        }
+        let plate = group;
+        let area = groupArea;
         if (area < MIN_PLATE) break;
         const left = gfaCap - total;
         if (left < MIN_PLATE) break;
-        if (area > left) { plate = shrinkToArea(plate, left); area = shapeArea(plate); if (area < MIN_PLATE) break; }
+        if (area > left) { plate = shrinkToArea(plate, left); area = claim(shapeArea(plate), left); if (area < MIN_PLATE) break; }
         floors.push({ level: k, z0: (k - 1) * fh, z1: k * fh, shape: plate, area });
         total += area; prev = plate;
       }
@@ -283,13 +318,11 @@ export function analyse(input: Input): Result {
       const gfa = f.reduce((s, x) => s + x.area, 0);
       return open >= openShare * plotArea - 1e-6 && open >= Y9.osr * gfa - 1e-6;
     };
-    let f = build(0);
-    if (!fits(f)) {
-      let lo = 0, hi = 1;
-      while (!fits(build(hi)) && hi < 200) hi *= 2;
-      for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(build(mid))) hi = mid; else lo = mid; }
-      f = build(hi);
-    }
+    // The ground plate is limited by the open-space share; if the floor area then needs more open ground
+    // (4.5% of it), size the plate for the full floor area instead.
+    let f = build(1 - openShare);
+    if (!fits(f)) f = build(Math.min(1 - openShare, 1 - (Y9.osr * Math.min(gfaCap, maxFloorArea)) / plotArea));
+    if (!fits(f)) return null;
     if (!f.length) return null;
     const gfa = f.reduce((s, x) => s + x.area, 0);
     const isTallBuilding = f[f.length - 1].z1 >= TALL_HEIGHT || gfa >= XL_AREA;
@@ -359,7 +392,7 @@ export function analyse(input: Input): Result {
       clause: CLAUSE.roadSetback,
     })),
     { id: "side", label: "Side and rear setback", value: "2 m, then 3 m", detail: "2 m up to 9 m high, 3 m above, for walls with windows; 6 m for a tall building", clause: CLAUSE.sideSetback },
-    { id: "height", label: "Height", value: "2 × distance to far side of road", detail: `At the building line that is ${m(heightLimit(roadSetback(widestRoad, false), widestRoad))}; it rises 2 m for every metre further back`, clause: CLAUSE.height },
+    { id: "height", label: "Height", value: "2 × distance to far side of road", detail: `At the building line on the ${roads.length > 1 ? "widest road " : ""}that is ${m(heightLimit(roadSetback(widestRoad, false), widestRoad))}; it rises 2 m for every metre further back.${roads.length > 1 ? " Every road this plot faces is applied, the strict reading." : ""}`, clause: CLAUSE.height },
     { id: "tall", label: "Tall or extra-large building", value: tall.ok ? "Allowed" : "Not allowed here", detail: tall.reason, clause: CLAUSE.tallRoad },
     { id: "use", label: `${USES[use].label} in ${Y9.zone}`, value: cond ? `Capped at ${m2(cond.cap)}` : "No size condition", detail: cond ? cond.reason : use === "condo" ? "Housing is not restricted by size in this zone" : nearStation ? "A rail station is within 500 m" : "The road is wide enough for any size", clause: CLAUSE.use },
   ];

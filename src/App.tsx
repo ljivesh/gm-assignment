@@ -21,6 +21,16 @@ export default function App() {
   const [focusKey, setFocusKey] = useState(1);
 
   useEffect(() => { loadZones().then(setZones).catch(() => setZonesError(true)); }, []);
+  // A link pasted into an open tab changes only the fragment: load it as a new study.
+  useEffect(() => {
+    const onHash = () => {
+      const next = decode(window.location.hash);
+      if (!next) return;
+      setDrawing(false); setStudy(next); setDesignId(null); setFocusKey((k) => k + 1);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   useEffect(() => {
     const h = encode(study);
     window.history.replaceState(null, "", h ? `#${h}` : window.location.pathname);

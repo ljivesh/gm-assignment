@@ -1,0 +1,168 @@
+// Planar geometry in metres. Polygon booleans and offsets go through Clipper2 on a millimetre integer grid.
+import {
+  areaPaths,
+  difference,
+  EndType,
+  FillRule,
+  inflatePaths,
+  intersect,
+  JoinType,
+  union,
+  type Paths64,
+} from "clipper2-ts";
+
+export type Pt = { x: number; y: number };
+export type Ring = Pt[];
+/** One or more rings. Outer rings and holes are told apart by winding, as Clipper returns them. */
+export type Shape = Ring[];
+export type LngLat = [number, number];
+
+const S = 1000; // millimetres
+/** Arc approximation error for round offsets, in metres. Strips are padded by the same amount so they never fall short. */
+export const ARC_TOL = 0.002;
+
+const toC = (s: Shape): Paths64 => s.map((r) => r.map((p) => ({ x: Math.round(p.x * S), y: Math.round(p.y * S) })));
+const fromC = (p: Paths64): Shape => p.map((r) => r.map((q) => ({ x: q.x / S, y: q.y / S })));
+
+export const shapeArea = (s: Shape): number => Math.abs(areaPaths(toC(s))) / (S * S);
+export const ringArea = (r: Ring): number => {
+  let a = 0;
+  for (let i = 0; i < r.length; i++) {
+    const p = r[i], q = r[(i + 1) % r.length];
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a / 2;
+};
+
+/** Give a ring positive (counter-clockwise) winding, so unions of rings never cancel out. */
+export const orient = (r: Ring): Ring => (ringArea(r) < 0 ? [...r].reverse() : r);
+
+export const subtract = (a: Shape, b: Shape): Shape =>
+  a.length === 0 ? [] : b.length === 0 ? a : fromC(difference(toC(a), toC(b), FillRule.NonZero));
+export const intersectShapes = (a: Shape, b: Shape): Shape =>
+  a.length === 0 || b.length === 0 ? [] : fromC(intersect(toC(a), toC(b), FillRule.NonZero));
+export const unionShapes = (a: Shape): Shape => (a.length === 0 ? [] : fromC(union(toC(a), FillRule.NonZero)));
+
+/** All points within d of the segment a-b (a capsule). Padded so the result is never smaller than the true capsule. */
+export function stripNear(a: Pt, b: Pt, d: number): Shape {
+  if (d <= 0) return [];
+  return fromC(inflatePaths(toC([[a, b]]), (d + ARC_TOL) * S, JoinType.Round, EndType.Round, 2, ARC_TOL * S)).map(orient);
+}
+
+/** All points within perpendicular distance d of the infinite line through a-b. */
+export function bandAlong(a: Pt, b: Pt, d: number, reach = 5000): Shape {
+  if (d <= 0) return [];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1e-6) return [];
+  const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+  const nx = -uy, ny = ux;
+  const p0 = { x: a.x - ux * reach, y: a.y - uy * reach };
+  const p1 = { x: b.x + ux * reach, y: b.y + uy * reach };
+  const w = d + ARC_TOL;
+  return [orient([
+    { x: p0.x + nx * w, y: p0.y + ny * w },
+    { x: p1.x + nx * w, y: p1.y + ny * w },
+    { x: p1.x - nx * w, y: p1.y - ny * w },
+    { x: p0.x - nx * w, y: p0.y - ny * w },
+  ])];
+}
+
+/** Shrink a shape inwards by d. */
+export function inset(s: Shape, d: number): Shape {
+  if (d <= 0 || s.length === 0) return s;
+  return fromC(inflatePaths(toC(s), -d * S, JoinType.Round, EndType.Polygon, 2, ARC_TOL * S));
+}
+
+/** The largest outer ring of a shape, as its own shape (holes dropped). Empty if there is none. */
+export function largestPiece(s: Shape): Shape {
+  let best: Ring | null = null, bestA = 0;
+  for (const r of s) {
+    const a = Math.abs(ringArea(r));
+    if (a > bestA) { bestA = a; best = r; }
+  }
+  return best ? [best] : [];
+}
+
+/** Shrink a shape inwards until its area is at most target. Returns the shape unchanged if it already fits. */
+export function shrinkToArea(s: Shape, target: number): Shape {
+  if (shapeArea(s) <= target) return s;
+  if (target <= 0) return [];
+  let lo = 0, hi = 1;
+  while (shapeArea(inset(s, hi)) > target && hi < 2000) hi *= 2;
+  for (let i = 0; i < 22; i++) {
+    const mid = (lo + hi) / 2;
+    if (shapeArea(inset(s, mid)) > target) lo = mid; else hi = mid;
+  }
+  return largestPiece(inset(s, hi));
+}
+
+export function distPtSeg(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
+export function distPtLine(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const l = Math.hypot(dx, dy);
+  return l === 0 ? Math.hypot(p.x - a.x, p.y - a.y) : Math.abs((p.x - a.x) * dy - (p.y - a.y) * dx) / l;
+}
+
+/** Smallest distance between a shape's outline and the segment a-b. Infinity for an empty shape. */
+export function distShapeSeg(s: Shape, a: Pt, b: Pt): number {
+  let m = Infinity;
+  for (const r of s) {
+    for (let i = 0; i < r.length; i++) {
+      const p = r[i], q = r[(i + 1) % r.length];
+      m = Math.min(m, distPtSeg(p, a, b), distPtSeg(a, p, q), distPtSeg(b, p, q));
+    }
+  }
+  return m;
+}
+
+const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+  const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** True if any two non-adjacent edges of the ring cross. */
+export function selfIntersects(r: Ring): boolean {
+  const n = r.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue;
+      if (segmentsCross(r[i], r[(i + 1) % n], r[j], r[(j + 1) % n])) return true;
+    }
+  }
+  return false;
+}
+
+export function pointInRing(p: Pt, r: Ring): boolean {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const a = r[i], b = r[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+
+export const centroid = (r: Ring): Pt => {
+  let x = 0, y = 0;
+  for (const p of r) { x += p.x; y += p.y; }
+  return { x: x / r.length, y: y / r.length };
+};
+
+/** Local flat projection around an origin: metres east (x) and north (y). Accurate to centimetres over a city block. */
+export function makeProjection(origin: LngLat) {
+  const R = 6378137;
+  const k = Math.PI / 180;
+  const cos0 = Math.cos(origin[1] * k);
+  return {
+    origin,
+    toLocal: ([lng, lat]: LngLat): Pt => ({ x: (lng - origin[0]) * k * R * cos0, y: (lat - origin[1]) * k * R }),
+    toLngLat: (p: Pt): LngLat => [origin[0] + p.x / (k * R * cos0), origin[1] + p.y / (k * R)],
+  };
+}
+export type Projection = ReturnType<typeof makeProjection>;

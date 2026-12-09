@@ -46,10 +46,10 @@ export default function StepFlow(p: Props) {
       <>
         <p className="text-muted-foreground">
           {p.drawing
-            ? "Click the map to place each corner. Click the first corner again, or press Enter, to finish. Backspace removes the last corner; Esc cancels."
+            ? "Zoom in to your land, then click the map to place each corner. Click the first corner again, or press Enter, to finish. Backspace removes the last corner; Esc cancels."
             : p.hasPlot
               ? "Drag a corner to reshape, click a small dot to add a corner, right-click a corner to remove it."
-              : "Trace the land on the map. The tool covers land zoned ย.9, shaded brown."}
+              : "Trace a piece of land and see what Bangkok's building rules let you put on it: the rules that apply, the space they leave in 3D, and designs that fit, each with a pass or fail checklist. It covers land zoned ย.9, shaded brown on the map."}
         </p>
         {p.hasPlot && !p.drawing && p.plotArea !== null && (
           <div className="flex gap-6 rounded-md bg-muted px-3 py-2">
@@ -62,10 +62,11 @@ export default function StepFlow(p: Props) {
           <Notice>A mapped road ({p.through.join(", ")}) runs through this plot. If it is a public road, the land is two plots, and each is assessed on its own.</Notice>
         )}
         <div className="flex gap-2">
-          <Button variant={p.hasPlot && !p.drawing ? "outline" : "default"} size="sm" onClick={p.onDraw}>
-            <PenLine />{p.drawing ? "Cancel drawing" : p.hasPlot ? "Draw again" : "Start drawing"}
+          {!p.hasPlot && !p.drawing && <Button size="sm" onClick={p.onExample}>See the example<ArrowRight /></Button>}
+          <Button variant={p.drawing ? "default" : "outline"} size="sm" onClick={p.onDraw}>
+            <PenLine />{p.drawing ? "Cancel drawing" : p.hasPlot ? "Draw again" : "Draw my plot"}
           </Button>
-          {!p.hasPlot && <Button variant="outline" size="sm" onClick={p.onExample}>Use the example plot</Button>}
+          {!p.hasPlot && p.drawing && <Button variant="outline" size="sm" onClick={p.onExample}>Use the example plot</Button>}
         </div>
       </>
     );
@@ -92,7 +93,7 @@ export default function StepFlow(p: Props) {
     <div className={`absolute left-3 top-3 z-10 w-[min(380px,calc(100%-4.5rem))] ${FLOAT}`}>
       <div className="border-b px-4 py-3">
         <div className="type-label text-muted-foreground">Step {i + 1} of {STEPS.length}</div>
-        <h2 className="type-title mt-1">{TITLE[p.step]}</h2>
+        <h2 className="type-title mt-1">{p.step === "plot" && !p.hasPlot && !p.drawing ? "What can you build on this land?" : TITLE[p.step]}</h2>
       </div>
       <div className="space-y-3 px-4 py-4">{body}</div>
       <div className="flex items-center justify-between gap-3 border-t px-4 py-3">

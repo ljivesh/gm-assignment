@@ -31,11 +31,11 @@ const INSET = `absolute bottom-3 left-3 z-10 h-48 w-68 overflow-hidden ${FLOAT}`
 export default function App() {
   const [zones, setZones] = useState<{ blocks: ZoneBlock[]; geojson: unknown } | null>(null);
   const [zonesError, setZonesError] = useState(false);
-  // A link opens straight on its results; a fresh visit starts at step one with the pen ready.
+  // A link opens straight on its results; a fresh visit starts at step one, looking at all the land the tool covers.
   const [linked] = useState(() => decode(window.location.hash));
   const [study, setStudy] = useState<Study>(linked ?? EMPTY);
   const [step, setStep] = useState<Step>(linked ? "results" : "plot");
-  const [drawing, setDrawing] = useState(!linked);
+  const [drawing, setDrawing] = useState(false);
   const [mainView, setMainView] = useState<"3d" | "map">("3d");
   const [site, setSite] = useState<Site | null>(null);
   const [designId, setDesignId] = useState<string | null>(null);

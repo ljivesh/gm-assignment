@@ -1,5 +1,5 @@
 // The map: shows the ย.9 zone, and lets the user draw and reshape the plot and pick its road edges.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -37,6 +37,8 @@ export default function MapView(props: Props) {
   const live = useRef(props);
   live.current = props;
   const draft = useRef<LngLat[]>([]);
+  // The base map comes from another server and can take seconds: say so instead of showing a blank panel.
+  const [loaded, setLoaded] = useState(false);
   const cursor = useRef<LngLat | null>(null);
 
   const fit = (duration: number) => {
@@ -81,6 +83,7 @@ export default function MapView(props: Props) {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     map.doubleClickZoom.disable();
+    map.once("idle", () => setLoaded(true));
 
     map.on("load", () => {
       const empty = fc([]);
@@ -207,9 +210,25 @@ export default function MapView(props: Props) {
     if (!map || !props.zones) return;
     const apply = () => (map.getSource("zones") as GeoJSONSource | undefined)?.setData(props.zones as Data);
     if (ready.current) apply(); else map.once("load", apply);
+    // With no plot yet, show all the land the tool covers, so a first visit starts with where it works.
+    if (live.current.corners.length < 3) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const walk = (c: unknown): void => {
+        if (!Array.isArray(c)) return;
+        if (typeof c[0] === "number") { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }
+        else c.forEach(walk);
+      };
+      for (const f of (props.zones as { features?: { geometry?: { coordinates?: unknown } }[] }).features ?? []) walk(f.geometry?.coordinates);
+      if (x0 < x1) map.fitBounds([[x0, y0], [x1, y1]], { padding: { top: 40, bottom: 40, left: (el.current?.clientWidth ?? 0) > 900 ? 420 : 40, right: 40 }, duration: 0 });
+    }
   }, [props.zones]);
 
   useEffect(() => { fit(600); }, [props.focusKey]);
 
-  return <div ref={el} className="map" />;
+  return (
+    <>
+      <div ref={el} className="map" />
+      {!loaded && <div className="pointer-events-none absolute inset-0 grid place-items-center type-caption text-muted-foreground">Loading map…</div>}
+    </>
+  );
 }

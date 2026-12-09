@@ -6,7 +6,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SUN_DAYS } from "../core/sun";
 import { getSun, setSun, SUN_HOURS, useSun } from "./sunStore";
-import { FLOAT } from "./ui";
 
 const DAY_SECONDS = 12; // how long a played day takes
 
@@ -32,7 +31,7 @@ export default function SunBar({ className }: { className?: string }) {
   }, [sun.playing]);
 
   return (
-    <div className={cn("flex items-center gap-2 px-2 py-1.5", FLOAT, className)}>
+    <div className={cn("flex items-center gap-2", className)}>
       <Button size="icon" variant="ghost" className="size-7" onClick={() => setSun({ playing: !sun.playing })} title={sun.playing ? "Pause the day" : "Play the day"} aria-label={sun.playing ? "Pause the day" : "Play the day"}>
         {sun.playing ? <Pause /> : <Play />}
       </Button>

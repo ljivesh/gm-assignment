@@ -1,5 +1,5 @@
 // The bar across the top: title, the four steps, and the study-level actions.
-import { Check, Link2, MapPinned } from "lucide-react";
+import { Check, ChevronRight, Link2, MapPinned } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,8 @@ export const STEPS: { id: Step; label: string }[] = [
 export default function TopBar(p: { step: Step; reach: number; canCopy: boolean; onStep: (s: Step) => void; onExample: () => void }) {
   const [copied, setCopied] = useState(false);
   const at = STEPS.findIndex((s) => s.id === p.step);
+  // Once the results are up the steps shrink to a plain trail; each is still a way back.
+  const atResults = p.step === "results";
   const copy = () => {
     navigator.clipboard?.writeText(window.location.href).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => {});
   };
@@ -24,13 +26,19 @@ export default function TopBar(p: { step: Step; reach: number; canCopy: boolean;
         <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><MapPinned className="size-4" aria-hidden /></span>
         <div className="min-w-0">
           <h1 className="type-title truncate">Plot study</h1>
-          <p className="type-caption truncate text-muted-foreground">Bangkok · zone ย.9 · Comprehensive Plan 2013</p>
+          <p className="type-caption hidden truncate text-muted-foreground xl:block">Bangkok · zone ย.9 · Comprehensive Plan 2013</p>
         </div>
       </div>
 
       <nav aria-label="Steps" className="mx-auto flex items-center gap-1">
         <span className="type-caption text-muted-foreground md:hidden">Step {at + 1} of {STEPS.length}</span>
-        {STEPS.map((s, i) => {
+        {atResults && STEPS.map((s, i) => (
+          <div key={s.id} className="hidden items-center gap-1 md:flex">
+            {i > 0 && <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />}
+            <button onClick={() => p.onStep(s.id)} aria-current={s.id === p.step ? "step" : undefined} className={cn("h-7 rounded-md px-2 transition-colors hover:bg-accent", s.id === p.step ? "font-semibold" : "text-muted-foreground hover:text-foreground")}>{s.label}</button>
+          </div>
+        ))}
+        {!atResults && STEPS.map((s, i) => {
           const done = i < at, current = i === at, open = i <= p.reach;
           return (
             <div key={s.id} className="hidden items-center gap-1 md:flex">
@@ -56,7 +64,7 @@ export default function TopBar(p: { step: Step; reach: number; canCopy: boolean;
       </nav>
 
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="outline" size="sm" onClick={p.onExample}>Example</Button>
+        <Button variant="ghost" size="sm" onClick={p.onExample}>Example</Button>
         <Button variant="outline" size="sm" onClick={copy} disabled={!p.canCopy}><Link2 />{copied ? "Copied" : "Copy link"}</Button>
         <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex"><a href="/writeup">Method</a></Button>
       </div>

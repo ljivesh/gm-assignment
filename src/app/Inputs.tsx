@@ -52,21 +52,33 @@ export function RoadInputs(p: {
   );
 }
 
+export function TypeButtons(p: { use: UseType; onUse: (u: UseType) => void }) {
+  return (
+    <ToggleGroup type="single" variant="outline" size="sm" className="w-full" value={p.use} onValueChange={(v) => { if (v) p.onUse(v as UseType); }} aria-label="Building type">
+      {(Object.keys(USES) as UseType[]).map((u) => (
+        <ToggleGroupItem key={u} value={u} className="min-w-0 flex-1 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground" title={USES[u].label}>
+          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: THEME.scene.use[u] }} aria-hidden />
+          {u === "condo" ? "Condo" : USES[u].label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+export function FloorHeight(p: { floorHeight: number; onFloorHeight: (h: number) => void }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span>Floor-to-floor height</span>
+      <NumberField label="Floor-to-floor height" value={p.floorHeight} min={2.4} max={6} step={0.1} onCommit={p.onFloorHeight} />
+    </div>
+  );
+}
+
 export function BuildingInputs(p: { use: UseType; floorHeight: number; onUse: (u: UseType) => void; onFloorHeight: (h: number) => void }) {
   return (
     <div className="space-y-3">
-      <ToggleGroup type="single" variant="outline" size="sm" className="w-full" value={p.use} onValueChange={(v) => { if (v) p.onUse(v as UseType); }} aria-label="Building type">
-        {(Object.keys(USES) as UseType[]).map((u) => (
-          <ToggleGroupItem key={u} value={u} className="min-w-0 flex-1 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground" title={USES[u].label}>
-            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: THEME.scene.use[u] }} aria-hidden />
-            {u === "condo" ? "Condo" : USES[u].label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="flex items-center justify-between">
-        <span>Floor-to-floor height</span>
-        <NumberField label="Floor-to-floor height" value={p.floorHeight} min={2.4} max={6} step={0.1} onCommit={p.onFloorHeight} />
-      </div>
+      <TypeButtons use={p.use} onUse={p.onUse} />
+      <FloorHeight floorHeight={p.floorHeight} onFloorHeight={p.onFloorHeight} />
     </div>
   );
 }

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyse } from "./core/analyse";
 import { centroid, makeProjection, type LngLat } from "./core/geom";
 import { STATION_RADIUS, USES, type UseType } from "./core/rules";
-import { Box, Crosshair, Layers, Maximize2 } from "lucide-react";
+import { Box, Crosshair, Info, Layers, Maximize2, SlidersHorizontal, Sun } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { setSun, useSun } from "./app/sunStore";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -159,7 +162,8 @@ export default function App() {
   };
   const mapLarge = !results || mainView === "map";
   const shown = [show.envelope && "envelope", show.design && "design"].filter(Boolean) as string[];
-  const applied = [show.setbacks && "setbacks", show.height && "height"].filter(Boolean) as string[];
+  const rulesOff = !show.setbacks || !show.height;
+  const sun = useSun();
   const swap = (label: string) => (
     <Button size="icon" variant="outline" className="absolute left-2 top-2 z-10 size-7 bg-card" title={label} aria-label={label} onClick={() => setMainView((v) => (v === "3d" ? "map" : "3d"))}>
       <Maximize2 className="size-3.5" aria-hidden />
@@ -204,40 +208,62 @@ export default function App() {
 
           {results && (
             <>
-              <div className={cn("absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto p-1", FLOAT)}>
-                <ToggleGroup type="multiple" size="sm" value={shown} onValueChange={(v) => setShow((s) => ({ ...s, envelope: v.includes("envelope"), design: v.includes("design") }))} aria-label="Show in 3D">
-                  <ToggleGroupItem value="envelope" className="h-7 gap-1 px-2 data-[state=on]:bg-space/10 data-[state=on]:text-space-ink" title="Show the space a building may fill"><Layers className="size-3.5" aria-hidden />Allowed space</ToggleGroupItem>
-                  <ToggleGroupItem value="design" className="h-7 gap-1 px-2 data-[state=on]:bg-brand/10 data-[state=on]:text-brand-ink" title="Show the selected design"><Box className="size-3.5" aria-hidden />Design</ToggleGroupItem>
-                </ToggleGroup>
-                <span className="h-5 w-px shrink-0 bg-border" />
-                <span className="shrink-0 pl-1 type-caption text-muted-foreground">Rules applied</span>
-                <ToggleGroup type="multiple" size="sm" value={applied} onValueChange={(v) => setShow((s) => ({ ...s, setbacks: v.includes("setbacks"), height: v.includes("height") }))} aria-label="Rules applied to the allowed space">
-                  <ToggleGroupItem value="setbacks" className="h-7 px-2 data-[state=on]:bg-accent" title="Switch the setbacks off to see what they remove">Setbacks</ToggleGroupItem>
-                  <ToggleGroupItem value="height" className="h-7 px-2 data-[state=on]:bg-accent" title="Switch the road height rule off to see what it removes">Road height</ToggleGroupItem>
-                </ToggleGroup>
-                <span className="h-5 w-px shrink-0 bg-border" />
-                <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={() => setFocusKey((k) => k + 1)}><Crosshair className="size-3.5" aria-hidden />Recentre</Button>
-              </div>
-              {(!show.setbacks || !show.height) && (
-                <div className="absolute left-1/2 top-14 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-1 type-caption text-primary-foreground shadow-float">
-                  Showing the space without {!show.setbacks && !show.height ? "setbacks or the road height rule" : !show.setbacks ? "setbacks" : "the road height rule"}. Designs still obey every rule.
+              <div className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-2">
+                <div className={cn("flex max-w-full items-center gap-1 overflow-x-auto p-1", FLOAT)}>
+                  <ToggleGroup type="multiple" size="sm" value={shown} onValueChange={(v) => setShow((s) => ({ ...s, envelope: v.includes("envelope"), design: v.includes("design") }))} aria-label="Show in 3D">
+                    <ToggleGroupItem value="envelope" className="h-7 gap-1 px-2 data-[state=on]:bg-space/10 data-[state=on]:text-space-ink" title="Show the space a building may fill"><Layers className="size-3.5" aria-hidden />Allowed space</ToggleGroupItem>
+                    <ToggleGroupItem value="design" className="h-7 gap-1 px-2 data-[state=on]:bg-accent" title="Show the selected design"><Box className="size-3.5" aria-hidden />Design</ToggleGroupItem>
+                  </ToggleGroup>
+                  <span className="h-5 w-px shrink-0 bg-border" />
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" title="Switch a rule off to see what it removes from the allowed space">
+                        <SlidersHorizontal className="size-3.5" aria-hidden />Rules
+                        {rulesOff && <span className="size-1.5 rounded-full bg-brand" aria-label="A rule is switched off" />}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-64 space-y-2">
+                      <p className="type-caption text-muted-foreground">Rules shaping the allowed space. Switch one off to see what it removes. Designs always obey every rule.</p>
+                      <label className="flex cursor-pointer items-center justify-between gap-3">Setbacks<Switch checked={show.setbacks} onCheckedChange={(v) => setShow((s) => ({ ...s, setbacks: v }))} /></label>
+                      <label className="flex cursor-pointer items-center justify-between gap-3">Road height<Switch checked={show.height} onCheckedChange={(v) => setShow((s) => ({ ...s, height: v }))} /></label>
+                    </PopoverContent>
+                  </Popover>
+                  {mainView === "3d" && (
+                    <Button size="sm" variant="ghost" aria-pressed={sun.open} className={cn("h-7 gap-1 px-2", sun.open && "bg-accent")} onClick={() => setSun({ open: !sun.open, playing: false })} title="Sun study: time of day, date and shadows">
+                      <Sun className="size-3.5" aria-hidden />Sun
+                    </Button>
+                  )}
+                  <span className="h-5 w-px shrink-0 bg-border" />
+                  <Button size="icon" variant="ghost" className="size-7" onClick={() => setFocusKey((k) => k + 1)} title="Recentre the view" aria-label="Recentre the view"><Crosshair className="size-3.5" aria-hidden /></Button>
                 </div>
-              )}
+                {mainView === "3d" && sun.open && <SunBar className={cn("px-2 py-1.5", FLOAT)} />}
+                {rulesOff && (
+                  <div className="max-w-full rounded-md bg-primary px-2 py-1 text-center type-caption text-primary-foreground shadow-float">
+                    Showing the space without {!show.setbacks && !show.height ? "setbacks or the road height rule" : !show.setbacks ? "setbacks" : "the road height rule"}. Designs still obey every rule.
+                  </div>
+                )}
+              </div>
               {mainView === "map" && (
                 <div className={cn("pointer-events-none absolute bottom-10 right-3 z-10 hidden px-3 py-2 type-caption text-muted-foreground sm:block", FLOAT)}>
                   Drag a corner to reshape · click an edge to mark or unmark the road · right-click a corner to remove it
                 </div>
               )}
-              {mainView === "3d" && <SunBar className="absolute left-1/2 top-14 z-10 -translate-x-1/2" />}
-              <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden space-y-1 px-3 py-2 type-caption", FLOAT, mainView === "3d" && "sm:block")}>
-                <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
-                <div className="flex items-center gap-2"><span className="size-2.5" style={{ backgroundColor: THEME.scene.use[study.use] }} />Selected design · {USES[study.use].label.toLowerCase()}</div>
-                <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
-                <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
-                <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-scene-sun" />Sun dial: where the sunlight comes from, hour by hour</div>
-                <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
-                <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
-              </div>
+              {mainView === "3d" && (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button size="sm" variant="outline" className="absolute bottom-3 right-3 z-10 h-7 gap-1 bg-card px-2 shadow-float"><Info className="size-3.5" aria-hidden />Key</Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" side="top" className="w-auto space-y-1 type-caption">
+                    <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5" style={{ backgroundColor: THEME.scene.use[study.use] }} />Selected design · {USES[study.use].label.toLowerCase()}</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
+                    <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-scene-sun" />Sun dial: where the sunlight comes from, hour by hour</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
+                    <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
+                  </PopoverContent>
+                </Popover>
+              )}
             </>
           )}
           {zonesError && <div className="absolute inset-x-3 bottom-10 z-20 rounded-md bg-destructive px-3 py-2 font-medium text-white">Zone data failed to load. Reload the page.</div>}

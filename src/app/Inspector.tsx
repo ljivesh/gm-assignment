@@ -63,20 +63,7 @@ export default function Inspector({ result, design, notice, onFix }: {
               <Stat key={k} label={k} value={v} />
             ))}
           </div>
-          <div className="mt-3 rounded-md bg-muted p-3">
-            <div className="flex items-center justify-between">
-              <span className="type-label text-muted-foreground">Estimates</span>
-              <span className="type-caption text-muted-foreground">from assumptions, not rules</span>
-            </div>
-            <dl className="num mt-2 space-y-1">
-              {design.programme.map((f) => (
-                <div key={f.label} className="flex items-baseline justify-between gap-3">
-                  <dt>{f.label}</dt>
-                  <dd className="text-right"><span className="font-semibold">{f.value}</span> <span className="type-caption text-muted-foreground">{f.note}</span></dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <p className="num mt-3 type-caption text-muted-foreground">Estimated yield: <span className="font-medium text-foreground">{design.headline}</span></p>
         </div>
       )}
 
@@ -85,7 +72,7 @@ export default function Inspector({ result, design, notice, onFix }: {
           <div className="border-b px-4 py-2">
             <TabsList className="w-full">
               {design && <TabsTrigger value="checks">Checklist</TabsTrigger>}
-              {design && <TabsTrigger value="floors">Floor areas</TabsTrigger>}
+              {design && <TabsTrigger value="floors">Areas and yield</TabsTrigger>}
               <TabsTrigger value="rules">Rules</TabsTrigger>
             </TabsList>
           </div>
@@ -132,6 +119,20 @@ export default function Inspector({ result, design, notice, onFix }: {
                 </tfoot>
               </table>
               <p className="mt-3 type-caption text-muted-foreground">Each floor's area is measured from the same outline that is drawn in 3D, to 0.1 m².</p>
+              <div className="mt-4 rounded-md bg-muted p-3">
+                <div className="flex items-center justify-between">
+                  <span className="type-label text-muted-foreground">Estimates</span>
+                  <span className="type-caption text-muted-foreground">from assumptions, not rules</span>
+                </div>
+                <dl className="num mt-2 space-y-1">
+                  {design.programme.map((f) => (
+                    <div key={f.label} className="flex items-baseline justify-between gap-3">
+                      <dt>{f.label}</dt>
+                      <dd className="text-right"><span className="font-semibold">{f.value}</span> <span className="type-caption text-muted-foreground">{f.note}</span></dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </TabsContent>
           )}
 

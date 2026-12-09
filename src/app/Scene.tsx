@@ -291,7 +291,7 @@ const SKY = 2000; // how far off the sun and its path are drawn: out at the sky,
  * sunlight comes from now, for the view from above.
  */
 function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
-  const { day, hour } = useSun();
+  const { day, hour, open } = useSun();
   const now = sunDir(day, hour);
   const marks = useMemo(() => {
     const sky: [number, number, number][] = [], hours: { sky: [number, number, number]; ground: [number, number, number]; h: number }[] = [];
@@ -306,7 +306,7 @@ function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
     const ring: [number, number, number][] = Array.from({ length: 73 }, (_, k) => [x + Math.cos((k / 72) * 2 * Math.PI) * reach, 0.4, z + Math.sin((k / 72) * 2 * Math.PI) * reach]);
     return { sky, hours, ring };
   }, [day, x, z, reach]);
-  if (marks.sky.length < 2) return null;
+  if (!open || marks.sky.length < 2) return null;
   const up = now.altitude > 0;
   const flat = Math.hypot(now.v.x, now.v.z) || 1, fx = now.v.x / flat, fz = now.v.z / flat;
   const far: [number, number, number] = [x + now.v.x * SKY, now.v.y * SKY, z + now.v.z * SKY];
@@ -317,7 +317,6 @@ function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
       {marks.hours.map((m) => (
         <group key={m.h}>
           <mesh position={m.sky}><sphereGeometry args={[11, 10, 8]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
-          {m.h % 2 === 0 && <Html position={m.sky} center zIndexRange={[4, 0]} className="tag tag-hour">{m.h}:00</Html>}
           <mesh position={m.ground} renderOrder={5}><sphereGeometry args={[reach * 0.008, 10, 8]} /><meshBasicMaterial color={C.sun} {...overlay} opacity={0.9} /></mesh>
           {m.h % 2 === 0 && <Html position={m.ground} center zIndexRange={[4, 0]} className="tag tag-hour">{m.h}:00</Html>}
         </group>

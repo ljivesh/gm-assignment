@@ -225,6 +225,8 @@ Facades are drawn in code, never photographs: one tile is one bay wide and one f
 
 In the 3D view the design wears its building type's colour: orange for a condo, violet for a hotel, teal for an office, gold for retail. The same colour is the dot on the type buttons and the legend swatch. `brand` orange still marks the road edge and whatever is selected in the panels. Roads are asphalt grey with white centre lines; the rest of the surroundings stay near-neutral so the design is the most colourful thing in view.
 
+The sky is drei's atmospheric sky, driven by the same sun position, with a light bloom and light shafts from the sun's disc. These are kept weak: a view towards the sun must not wash out the buildings.
+
 The sun is real: its position is computed for Bangkok for the chosen date and time, so the shadows are a shadow study, not decoration. Sky light is kept low enough that sunlit ground never burns out to white. Nothing is drawn above a building's stated height: roof details are flat.
 
 ## Typography
@@ -252,6 +254,10 @@ A 4 px grid. Spacing tokens: 4, 8, 12, 16, 24.
 - Controls are 32 high. Items inside the floating toolbar are 28. Nothing interactive is smaller than 24 × 24, except links inside a sentence.
 - Dense sections are fine (the checklist, the floor schedule). The page as a whole keeps resting space: the canvas is never covered by more than the toolbar, the legend and the map inset.
 - Below 1024 px the panels stack under the canvas.
+
+**Opt-in overlays.** Over the 3D view only four things show by default: the toolbar, the map inset, the Key button, and the road and height labels. Everything else opens on request and closes again: the rule switches (a popover from Rules), the sun study (a row under the toolbar, with its dial in the scene), and the colour key (a popover from Key). Notes that belong to the toolbar stack under it in one column, so they cannot overlap. In the side panels the same rule holds: the inputs fold to a three-line summary once results show, and estimates sit in a tab, not the header.
+
+**Step trail.** While the guided steps run, the top bar shows numbered pills. Once results are up they shrink to a plain text trail (Plot › Road › Building › Results), the current one in semibold; each is still a link back.
 
 ## Elevation & Depth
 

@@ -1,7 +1,8 @@
 // The 3D view: the plot among its real neighbours, the allowed space, and the chosen design.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Html, Line, OrbitControls } from "@react-three/drei";
+import { Html, Line, OrbitControls, Sky } from "@react-three/drei";
+import { Bloom, EffectComposer, GodRays } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Design, Slice } from "../core/analyse";
@@ -263,6 +264,7 @@ function useDaylight() {
     return {
       // Scene axes: x is east, y is up, z is minus north.
       dir: new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)),
+      altitude, high,
       sun: mixColour(C.sunLow, "#ffffff", high),
       // Fades in over the first few degrees, so there are no endless shadows at sunrise and sunset.
       sunPower: Math.min(1, Math.max(0, (altitude - 1) / 5)) * (1.1 + 0.45 * high),
@@ -309,7 +311,6 @@ function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
   if (!open || marks.sky.length < 2) return null;
   const up = now.altitude > 0;
   const flat = Math.hypot(now.v.x, now.v.z) || 1, fx = now.v.x / flat, fz = now.v.z / flat;
-  const far: [number, number, number] = [x + now.v.x * SKY, now.v.y * SKY, z + now.v.z * SKY];
   const overlay = { transparent: true, depthTest: false, fog: false } as const;
   return (
     <>
@@ -324,8 +325,6 @@ function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
       <Line points={marks.ring} color={C.sun} lineWidth={1} opacity={0.45} renderOrder={5} {...overlay} />
       {up && (
         <>
-          <mesh position={far}><sphereGeometry args={[60, 24, 16]} /><meshBasicMaterial color="#fff3d6" fog={false} /></mesh>
-          <mesh position={far}><sphereGeometry args={[150, 24, 16]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.28} depthWrite={false} /></mesh>
           {/* Sunlight travels from the dial's rim towards the plot. */}
           <Line points={[[x + fx * reach, 0.4, z + fz * reach], [x + fx * reach * 0.55, 0.4, z + fz * reach * 0.55]]} color={C.sun} lineWidth={3} opacity={0.95} renderOrder={6} {...overlay} />
           <mesh position={[x + fx * reach * 0.52, 0.4, z + fz * reach * 0.52]} rotation={[Math.PI / 2, 0, Math.atan2(fx, -fz)]} renderOrder={6}>
@@ -343,7 +342,7 @@ function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
 function Daylight({ x, z }: { x: number; z: number }) {
   const d = useDaylight();
   const light = useRef<THREE.DirectionalLight>(null);
-  const dome = useDisposable(() => new THREE.SphereGeometry(2400, 24, 12), []);
+  const [disc, setDisc] = useState<THREE.Mesh | null>(null);
   useEffect(() => {
     const l = light.current;
     if (!l) return;
@@ -351,14 +350,6 @@ function Daylight({ x, z }: { x: number; z: number }) {
     l.target.position.set(x, 0, z);
     l.target.updateMatrixWorld();
   }, [x, z, d]);
-  useEffect(() => {
-    const p = dome.getAttribute("position"), col: number[] = [];
-    for (let i = 0; i < p.count; i++) {
-      const c = d.horizon.clone().lerp(d.zenith, Math.min(1, Math.max(0, p.getY(i) / 2400) * 2.5));
-      col.push(c.r, c.g, c.b);
-    }
-    dome.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  }, [dome, d]);
   return (
     <>
       <color attach="background" args={[d.horizon]} />
@@ -370,7 +361,17 @@ function Daylight({ x, z }: { x: number; z: number }) {
         shadow-camera-left={-460} shadow-camera-right={460} shadow-camera-top={460} shadow-camera-bottom={-460}
         shadow-camera-near={10} shadow-camera-far={1400}
       />
-      <mesh geometry={dome} position={[x, 0, z]}><meshBasicMaterial vertexColors side={THREE.BackSide} fog={false} depthWrite={false} /></mesh>
+      {/* The sky itself: atmospheric scattering, hazier and redder as the sun gets low. */}
+      <Sky distance={2300} sunPosition={d.dir} turbidity={0.6 + 1.6 * (1 - d.high)} rayleigh={0.35 + 1.4 * (1 - d.high)} mieCoefficient={0.002} mieDirectionalG={0.95} />
+      {/* The sun's disc, far off: what the light shafts are cast from. */}
+      <mesh ref={setDisc} position={[x + d.dir.x * SKY, d.dir.y * SKY, z + d.dir.z * SKY]} visible={d.altitude > 0}>
+        <sphereGeometry args={[42, 24, 16]} />
+        <meshBasicMaterial color="#fff1cf" fog={false} transparent depthWrite={false} />
+      </mesh>
+      <EffectComposer multisampling={4}>
+        <Bloom mipmapBlur luminanceThreshold={0.92} luminanceSmoothing={0.06} intensity={0.2} />
+        {disc && d.altitude > 0 ? <GodRays sun={disc} samples={40} density={0.92} decay={0.93} weight={0.18} exposure={0.22} clampMax={1} blur /> : <></>}
+      </EffectComposer>
     </>
   );
 }

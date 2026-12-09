@@ -20,6 +20,8 @@ npm run build    # renders WRITEUP.md, type-checks, builds to dist/
 | `src/core/rules.ts` | Rule values with their clause references |
 | `src/core/geom.ts` | Polygon maths on an integer grid (Clipper2) |
 | `src/core/analyse.ts` | Allowed space, designs and the checklist for one plot |
+| `src/core/programme.ts` | What each building type usually looks like (floor heights, depth, tower plate, yield). Assumptions, not rules |
+| `src/app/facades.ts`, `src/app/landscape.ts` | Drawn facades per building type; paving, planted ground and trees on the plot |
 | `src/core/*.test.ts` | Worked example, edge cases and a randomised test |
 | `src/app/` | Map, 3D scene, guided steps and workspace panels |
 | `DESIGN.md` | The design language: colours, type, spacing, icons, components |

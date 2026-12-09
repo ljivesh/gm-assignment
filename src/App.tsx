@@ -229,6 +229,7 @@ export default function App() {
               <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden space-y-1 px-3 py-2 type-caption", FLOAT, mainView === "3d" && "sm:block")}>
                 <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-design" />Selected design</div>
+                <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
                 <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
                 <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>

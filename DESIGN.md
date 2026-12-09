@@ -22,6 +22,7 @@ colors:
   zone: "#a8641b"
   scene:
     sky: "#f0f1f2"
+    sky-top: "#dbe4ec"
     ground: "#e8e8e8"
     road: "#fafafa"
     elevated-road: "#b5b5b5"
@@ -30,6 +31,14 @@ colors:
     plot: "#ffffff"
     design: "#f08c4a"
     design-line: "#7a2e0b"
+    design-glass: "#a85a2a"
+    design-trim: "#f9cdab"
+    design-roof: "#f6b78a"
+    building-window: "#e3e7ea"
+    paving: "#f4f2ee"
+    planted: "#b9d3a8"
+    tree: "#7fae6b"
+    marking: "#d9d9d9"
 typography:
   title:
     fontFamily: Inter Variable
@@ -192,11 +201,15 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Plot | `text` outline, `text` fill at 14% | `text` outline on `scene.plot` |
 | Road edge | `brand`, thicker line | `brand` line, `brand-ink` label |
 | Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
-| Selected design | | `scene.design` faces, `scene.design-line` floor lines |
+| Selected design | | `scene.design` walls with a drawn facade in `scene.design-glass` and `scene.design-trim`; `scene.design-roof` roofs; `scene.design-line` outlines |
+| Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
-| Surroundings | base map | `scene.building`; `scene.building-estimated` where the height is a guess |
+| Surroundings | base map | `scene.building` with `scene.building-window` windows; `scene.building-estimated` where the height is a guess; `scene.marking` road centre lines |
+| Sky | | `scene.sky-top` overhead fading to `scene.sky` at the horizon |
 
 `scene.design` is a lighter tint of `brand`, so the mass still reads as orange once it is lit and shaded.
+
+Facades are drawn in code, never photographs: one tile is one bay wide and one floor high, so the floor lines in the picture are the real floors. The design's facade uses only tints of its own orange, and each building type has its own pattern (balconies for a condo, single windows for a hotel, ribbon glazing for an office, blank panels for retail). Green is used for planted ground and nothing else. Nothing is drawn above a building's stated height: roof details are flat.
 
 ## Typography
 

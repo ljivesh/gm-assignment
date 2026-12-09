@@ -40,6 +40,7 @@
   /* 3D scene colours the legend has to match (see src/app/theme.ts). */
   --scene-design: #f08c4a;
   --scene-estimated: #f2f2f2;
+  --scene-planted: #b9d3a8;
 }
 
 @theme inline {
@@ -69,6 +70,7 @@
   --color-ok-ink: var(--ok-ink);
   --color-scene-design: var(--scene-design);
   --color-scene-estimated: var(--scene-estimated);
+  --color-scene-planted: var(--scene-planted);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;

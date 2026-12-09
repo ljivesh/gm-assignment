@@ -82,25 +82,99 @@ export function flatShape(shape: Shape, y: number): THREE.BufferGeometry | null 
   return g;
 }
 
+/**
+ * Outside walls of a set of floors, with texture coordinates: across, one unit per bay (each wall gets a whole
+ * number of bays); up, one unit per floor.
+ */
+export function facadeWalls(floors: { shape: Shape; z0: number; z1: number }[], bay: number): THREE.BufferGeometry | null {
+  const pos: number[] = [], uv: number[] = [];
+  for (const { shape, z0, z1 } of floors) for (const r of shape) for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.01) continue;
+    const u = Math.max(1, Math.round(len / bay));
+    pos.push(a.x, z0, -a.y, b.x, z0, -b.y, b.x, z1, -b.y, a.x, z0, -a.y, b.x, z1, -b.y, a.x, z1, -a.y);
+    uv.push(0, 0, u, 0, u, 1, 0, 0, u, 1, 0, 1);
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Flat caps on every floor that has open sky above some of it: the roof and each step-back terrace. */
+export function roofCaps(floors: { shape: Shape; z1: number }[]): THREE.BufferGeometry | null {
+  const gs: THREE.BufferGeometry[] = [];
+  floors.forEach((f, i) => {
+    if (i < floors.length - 1 && floors[i + 1].shape === f.shape) return;
+    const g = flatShape(f.shape, f.z1);
+    if (g) gs.push(g);
+  });
+  if (!gs.length) return null;
+  const merged = mergeGeometries(gs, false);
+  gs.forEach((g) => g.dispose());
+  return merged;
+}
+
 const KNOWN = new THREE.Color(THEME.scene.building), GUESSED = new THREE.Color(THEME.scene.buildingEstimated);
 
-/** All surrounding buildings as one mesh. Buildings whose height is a guess are drawn paler. */
-export function buildingsGeometry(list: SiteBuilding[]): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [];
-  const push = (x: number, h: number, y: number, c: THREE.Color) => { pos.push(x, h, -y); col.push(c.r, c.g, c.b); };
+/**
+ * All surrounding buildings as two meshes: walls, with texture coordinates for a window grid, and roofs.
+ * Buildings whose height is a guess are drawn paler.
+ */
+export function buildingsGeometry(list: SiteBuilding[], bay: number, storey = 3.5): { walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry } {
+  const wall = { pos: [] as number[], col: [] as number[], uv: [] as number[] };
+  const roof = { pos: [] as number[], col: [] as number[] };
   for (const b of list) {
     const r = b.ring, c = b.guessed ? GUESSED : KNOWN, h = b.h;
     const tris = THREE.ShapeUtils.triangulateShape(v2(r), []);
-    for (const t of tris) for (const k of t) push(r[k].x, h, r[k].y, c);
+    for (const t of tris) for (const k of t) { roof.pos.push(r[k].x, h, -r[k].y); roof.col.push(c.r, c.g, c.b); }
+    const v = Math.max(1, Math.round(h / storey));
     for (let i = 0; i < r.length; i++) {
       const p = r[i], q = r[(i + 1) % r.length];
-      push(p.x, 0, p.y, c); push(q.x, 0, q.y, c); push(q.x, h, q.y, c);
-      push(p.x, 0, p.y, c); push(q.x, h, q.y, c); push(p.x, h, p.y, c);
+      const u = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.y - p.y) / bay));
+      wall.pos.push(p.x, 0, -p.y, q.x, 0, -q.y, q.x, h, -q.y, p.x, 0, -p.y, q.x, h, -q.y, p.x, h, -p.y);
+      wall.uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v);
+      for (let k = 0; k < 6; k++) wall.col.push(c.r, c.g, c.b);
+    }
+  }
+  const make = (m: { pos: number[]; col: number[]; uv?: number[] }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(m.pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(m.col, 3));
+    if (m.uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(m.uv, 2));
+    g.computeVertexNormals();
+    return g;
+  };
+  return { walls: make(wall), roofs: make(roof) };
+}
+
+/** Dashed centre lines for roads at least `minWidth` wide. */
+export function roadMarkings(roads: SiteRoad[], y: number, minWidth = 6): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const DASH = 3, GAP = 5, HALF = 0.09;
+  for (const r of roads) {
+    if (r.w < minWidth) continue;
+    let phase = 0;
+    for (let i = 0; i < r.line.length - 1; i++) {
+      const a = r.line[i], b = r.line[i + 1];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l < 0.05) continue;
+      const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, nx = -uy * HALF, ny = ux * HALF;
+      let t = -phase;
+      for (; t < l; t += DASH + GAP) {
+        const t0 = Math.max(t, 0), t1 = Math.min(t + DASH, l);
+        if (t1 <= t0) continue;
+        const p = (d: number, s: number) => [a.x + ux * d + nx * s, y, -(a.y + uy * d + ny * s)];
+        pos.push(...p(t0, 1), ...p(t0, -1), ...p(t1, -1), ...p(t0, 1), ...p(t1, -1), ...p(t1, 1));
+      }
+      phase = (phase + l) % (DASH + GAP);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }

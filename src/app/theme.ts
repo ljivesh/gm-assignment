@@ -13,6 +13,8 @@ export const THEME = {
   zone: "#a8641b",
   scene: {
     sky: "#f0f1f2",
+    /** Top of the sky; it fades down to `sky` at the horizon. */
+    skyTop: "#dbe4ec",
     ground: "#e8e8e8",
     road: "#fafafa",
     elevatedRoad: "#b5b5b5",
@@ -23,6 +25,18 @@ export const THEME = {
     /** The design's faces are a lighter tint of brand so they stay orange when lit and shaded. */
     design: "#f08c4a",
     designLine: "#7a2e0b",
+    /** Glazing and trim on the design's drawn facade: darker and lighter tints of the same orange. */
+    designGlass: "#a85a2a",
+    designTrim: "#f9cdab",
+    designRoof: "#f6b78a",
+    /** Windows on surrounding buildings, a shade under their wall. */
+    buildingWindow: "#e3e7ea",
+    /** Open ground on the plot: paving, planted ground and trees. */
+    paving: "#f4f2ee",
+    planted: "#b9d3a8",
+    tree: "#7fae6b",
+    /** Road markings and kerbs. */
+    marking: "#d9d9d9",
     skyLight: "#ffffff",
     groundLight: "#d6d6d6",
   },

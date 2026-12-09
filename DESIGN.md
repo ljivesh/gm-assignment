@@ -234,7 +234,7 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Paved ground | | `scene.pavement` strips beside public roads (1.8 m, an assumption), `scene.parking` and `scene.market` where mapped. Bare `scene.ground` means nothing is mapped there |
 | Roofs of neighbours | | Tile reds and greys on small houses; on flat roofs `scene.roof-core`, `scene.roof-tank`, `scene.roof-unit` |
 | Roof of the design | | `scene.timber` deck and `scene.pool` (condo, hotel), `scene.solar` panels (office), white bay lines (retail) |
-| Street life | | Vehicles in muted paints (white, silvers, greys, plus Bangkok's pink and yellow-green taxis; buses orange or blue) with `scene.vehicle-glass`; people in five muted tones; signal poles `scene.pole` with `scene.lamp-*` lamps; zebra crossings in `scene.marking` |
+| Street life | | Cars, taxis, vans and delivery trucks are ready-made low-poly models in their own paint (Kenney, CC0); trees are models from the same author, recoloured to `scene.tree` and `scene.trunk`. Until the models load, and for motorcycles, plain boxes in muted paints with `scene.vehicle-glass` stand in; people in five muted tones; signal poles `scene.pole` with `scene.lamp-*` lamps; zebra crossings in `scene.marking` |
 | Mapped open ground | | `scene.park` parks, gardens and grass; `scene.water`; `scene.pitch` sports pitches. All paler than `scene.planted` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
 | Surroundings | base map | one of six muted wall colours (`scene.neighbour-1` to `neighbour-6`), fixed per building by its position, with `scene.building-window` windows and a roof leaning to `scene.roof`; the same colour mixed well towards white where the height is a guess; `scene.marking` road centre lines |

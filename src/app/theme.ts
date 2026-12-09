@@ -52,9 +52,9 @@ export const THEME = {
     pavement: "#dcdad4",
     parking: "#d2d3d4",
     market: "#e8dcc6",
-    /** Street life. Vehicle paints are muted; the pink and the yellow-green are Bangkok taxis. Buses take the last two. */
+    /** Street life. Until the vehicle models load, boxes in these muted paints stand in; the pink and the yellow-green are Bangkok taxis. */
     vehicles: ["#f4f4f1", "#cfd2d6", "#8d9299", "#4b4f55", "#e795ad", "#d9c64f", "#7d8fa6"],
-    buses: ["#e8853b", "#5a86c4"],
+    trucks: ["#e9e7e1", "#5a86c4"],
     vehicleGlass: "#3a4450",
     people: ["#5b6470", "#8a6f5c", "#a7b0ba", "#6f8472", "#b98f7a"],
     pole: "#6b6f75",

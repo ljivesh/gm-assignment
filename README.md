@@ -31,6 +31,6 @@ npm run build    # renders WRITEUP.md, type-checks, builds to dist/
 
 ## Sources
 
-Rules: Bangkok Comprehensive Plan 2013 (clause 16), Bangkok Building Control Ordinance 2001 (clauses 49 to 55), Ministerial Regulation 33. Surroundings © OpenStreetMap contributors (ODbL). Base map: OpenFreeMap.
+Rules: Bangkok Comprehensive Plan 2013 (clause 16), Bangkok Building Control Ordinance 2001 (clauses 49 to 55), Ministerial Regulation 33. Surroundings © OpenStreetMap contributors (ODbL). Base map: OpenFreeMap. Vehicle and tree models: Car Kit and Nature Kit by Kenney (www.kenney.nl), Creative Commons Zero; only the nine files used are in `public/models/`, with the licence text beside them.
 
 This is a first-pass study, not a permit check. Limits are listed in the write-up.

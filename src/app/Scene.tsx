@@ -15,6 +15,9 @@ import { designColours, THEME } from "./theme";
 import { sunPosition } from "../core/sun";
 import { useSun } from "./sunStore";
 import StreetLife from "./StreetLife";
+import { TREE_MODELS, useProps } from "./props";
+
+const TREE_MODELS_UNIQUE = [...new Set<string>(TREE_MODELS)];
 import type { UseType } from "../core/rules";
 import type { Site, SiteGreen } from "./site";
 
@@ -37,6 +40,11 @@ const RADIUS = 560;
 /** Width of the footpath drawn each side of a road, in metres. An assumption: footpaths are not in the map data. */
 const PAVEMENT = 1.8;
 const C = THEME.scene;
+/**
+ * Flat ground layers lie within centimetres of each other, too close for the depth buffer from far away.
+ * Each is pushed back by a step, the lowest furthest, so they always stack in the same order without flicker.
+ */
+const back = (n: number) => ({ polygonOffset: true, polygonOffsetFactor: n, polygonOffsetUnits: n * 4 });
 
 function useDisposable<T extends THREE.BufferGeometry | null>(make: () => T, deps: unknown[]): T {
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,14 +101,14 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   }, [near, plot]);
   return (
     <>
-      {park && <mesh geometry={park} receiveShadow><meshStandardMaterial color={C.park} roughness={1} side={THREE.DoubleSide} /></mesh>}
-      {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} /></mesh>}
-      {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} /></mesh>}
-      {parking && <mesh geometry={parking} receiveShadow><meshStandardMaterial color={C.parking} roughness={1} side={THREE.DoubleSide} /></mesh>}
-      {market && <mesh geometry={market} receiveShadow><meshStandardMaterial color={C.market} roughness={1} side={THREE.DoubleSide} /></mesh>}
-      <mesh geometry={pavement} receiveShadow><meshStandardMaterial color={C.pavement} roughness={1} side={THREE.DoubleSide} /></mesh>
+      {park && <mesh geometry={park} receiveShadow><meshStandardMaterial color={C.park} roughness={1} side={THREE.DoubleSide} {...back(7)} /></mesh>}
+      {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} {...back(6)} /></mesh>}
+      {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} {...back(5)} /></mesh>}
+      {parking && <mesh geometry={parking} receiveShadow><meshStandardMaterial color={C.parking} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
+      {market && <mesh geometry={market} receiveShadow><meshStandardMaterial color={C.market} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
+      <mesh geometry={pavement} receiveShadow><meshStandardMaterial color={C.pavement} roughness={1} side={THREE.DoubleSide} {...back(4)} /></mesh>
       <Trees points={trees} />
-      <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} {...back(3)} /></mesh>
       <mesh geometry={marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={elevated} castShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={buildings.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={facade("neighbour")} roughness={0.95} side={THREE.DoubleSide} /></mesh>
@@ -174,21 +182,53 @@ function Walls({ kind, use, floors }: { kind: FacadeKind; use: UseType; floors: 
   );
 }
 
-/** Simple trees, drawn as one instanced trunk mesh and one instanced crown mesh. */
+/** Trees: instanced models once they have loaded, and a plain trunk and ball until then. */
 function Trees({ points }: { points: Pt[] }) {
   const trunks = useRef<THREE.InstancedMesh>(null), crowns = useRef<THREE.InstancedMesh>(null);
+  const models = useProps(TREE_MODELS_UNIQUE, "tree");
+  const grove = useRef<(THREE.InstancedMesh | null)[]>([]);
   const count = points.length;
+  // Which model each tree is, and its size, are fixed by where it stands, so they never change between renders.
+  const cast = useMemo(() => {
+    const slots = TREE_MODELS_UNIQUE.map(() => [] as number[]);
+    points.forEach((p, i) => {
+      const pick = Math.abs(Math.round(p.x * 5 + p.y * 11)) % TREE_MODELS.length;
+      slots[TREE_MODELS_UNIQUE.indexOf(TREE_MODELS[pick])].push(i);
+    });
+    return slots;
+  }, [points]);
   useEffect(() => {
+    const o = new THREE.Object3D();
+    const size = (p: Pt) => 0.85 + ((Math.abs(Math.round(p.x * 7 + p.y * 13)) % 7) / 6) * 0.4;
+    if (models) {
+      cast.forEach((list, k) => {
+        const mesh = grove.current[k];
+        if (!mesh) return;
+        list.forEach((i, slot) => {
+          const p = points[i], palm = TREE_MODELS_UNIQUE[k].includes("palm");
+          o.position.set(p.x, 0, -p.y); o.rotation.set(0, (p.x * 1.7 + p.y * 2.3) % (Math.PI * 2), 0); o.scale.setScalar((palm ? 7.5 : 5.2) * size(p)); o.updateMatrix();
+          mesh.setMatrixAt(slot, o.matrix);
+        });
+        mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
+      });
+      return;
+    }
     const m = new THREE.Matrix4();
     points.forEach((p, i) => {
-      // Sizes vary a little from tree to tree, fixed by position so they do not jump between renders.
-      const k = 0.85 + ((Math.abs(Math.round(p.x * 7 + p.y * 13)) % 7) / 6) * 0.4;
+      const k = size(p);
       trunks.current?.setMatrixAt(i, m.makeScale(1, k, 1).setPosition(p.x, 1.1 * k, -p.y));
       crowns.current?.setMatrixAt(i, m.makeScale(k, k, k).setPosition(p.x, 3.4 * k, -p.y));
     });
     for (const r of [trunks.current, crowns.current]) if (r) { r.count = count; r.instanceMatrix.needsUpdate = true; r.computeBoundingSphere(); }
-  }, [points, count]);
+  }, [points, count, models, cast]);
   if (!count) return null;
+  if (models) return (
+    <>
+      {models.map((m, k) => cast[k].length > 0 && (
+        <instancedMesh key={`${TREE_MODELS_UNIQUE[k]}${cast[k].length}`} ref={(el) => { grove.current[k] = el; }} args={[m.geometry, m.material, cast[k].length]} castShadow />
+      ))}
+    </>
+  );
   return (
     <>
       <instancedMesh key={`t${count}`} ref={trunks} args={[undefined, undefined, count]} castShadow>
@@ -461,7 +501,7 @@ export default function Scene(props: Props) {
       {plot.length >= 3 && <SunPath x={c.x} z={-c.y} reach={Math.max(140, (design?.height ?? 30) * 1.6, ...plot.map((p) => Math.hypot(p.x - c.x, p.y - c.y) * 3))} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c.x, 0, -c.y]} receiveShadow>
         <planeGeometry args={[5000, 5000]} />
-        <meshStandardMaterial color={C.ground} roughness={1} />
+        <meshStandardMaterial color={C.ground} roughness={1} {...back(9)} />
       </mesh>
       {site && <Context site={site} plot={plot} />}
       {site && <StreetLife site={site} plot={plot} moving={props.streetLife} />}

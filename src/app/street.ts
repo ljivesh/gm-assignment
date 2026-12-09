@@ -12,7 +12,7 @@ export type Lane = {
   /** Lanes that begin where this one ends, its own way back left out. */
   next: number[];
 };
-export type VehicleKind = "car" | "bus" | "bike";
+export type VehicleKind = "car" | "truck" | "bike";
 export type Vehicle = { lane: number; s: number; kind: VehicleKind; len: number; tint: number; hops: number };
 export type Walker = { lane: number; s0: number; speed: number; tint: number };
 export type Pole = { x: number; y: number; axis: 0 | 1; ux: number; uy: number };
@@ -20,7 +20,7 @@ export type Street = { lanes: Lane[]; vehicles: Vehicle[]; order: number[][]; en
 
 export const VEHICLE: Record<VehicleKind, { len: number; width: number; height: number }> = {
   car: { len: 4.3, width: 1.8, height: 0.8 },
-  bus: { len: 10.5, width: 2.5, height: 3 },
+  truck: { len: 6.4, width: 2.3, height: 2.6 },
   bike: { len: 1.9, width: 0.55, height: 0.95 },
 };
 const SPEED: Record<string, number> = { motorway: 11, trunk: 11, primary: 10, secondary: 9, tertiary: 8, residential: 5, living_street: 4, unclassified: 6 };
@@ -142,7 +142,7 @@ export function buildStreet(roads: SiteRoad[], signals: Pt[], centre: Pt, radius
     const n = Math.floor(l.length / (l.width >= 12 ? 38 : 80) + rnd(i, 3) * 0.9);
     for (let j = 0; j < n; j++) {
       const pick = rnd(i * 31 + j, 7);
-      const kind: VehicleKind = l.width >= 12 && pick < 0.08 ? "bus" : pick < 0.34 ? "bike" : "car";
+      const kind: VehicleKind = l.width >= 10 && pick < 0.1 ? "truck" : pick < 0.3 ? "bike" : "car";
       wanted.push({ lane: i, s: ((j + 0.15 + 0.7 * rnd(i, j)) / n) * l.length, kind, len: VEHICLE[kind].len, tint: Math.floor(rnd(j, i * 17 + 5) * 1000), hops: 0 });
     }
   });
@@ -209,7 +209,7 @@ export function step(street: Street, dt: number, t: number): void {
       if (v.s + go < lane.length) { v.s += go; continue; }
       // End of the lane: turn into a road that leads on, or leave the view and come back in at an edge.
       const wide = lane.next.filter((j) => lanes[j].width >= 10);
-      const pool = v.kind === "bus" && wide.length ? wide : lane.next.length ? lane.next : entries.length ? entries : [li];
+      const pool = v.kind === "truck" && wide.length ? wide : lane.next.length ? lane.next : entries.length ? entries : [li];
       const to = pool[Math.floor(rnd(ids[k], v.hops) * pool.length) % pool.length];
       const first = order[to].length ? vehicles[order[to][0]] : null;
       if (to !== li && first && first.s < (first.len + v.len) / 2 + GAP) { v.s = lane.length - 0.01; continue; }

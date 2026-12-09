@@ -25,6 +25,10 @@ export const THEME = {
     building: "#e2e2e2",
     buildingEstimated: "#f2f2f2",
     plot: "#ffffff",
+    /** Wall colours for surrounding buildings, picked per building. Muted, so the design stays the brightest thing. */
+    neighbours: ["#ebe6dc", "#e6d9c2", "#dccdb4", "#dcc0b0", "#c9d3dc", "#cfd6cb"],
+    /** Roofs lean towards this concrete grey. */
+    roof: "#c9c8c4",
     /** Windows on surrounding buildings, a shade under their wall. */
     buildingWindow: "#d6e0ea",
     /** Open ground on the plot: paving, planted ground and trees. */

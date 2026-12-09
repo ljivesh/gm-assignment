@@ -118,7 +118,10 @@ export function roofCaps(floors: { shape: Shape; z1: number }[]): THREE.BufferGe
   return merged;
 }
 
-const KNOWN = new THREE.Color(THEME.scene.building), GUESSED = new THREE.Color(THEME.scene.buildingEstimated);
+const WALLS = THEME.scene.neighbours.map((c) => new THREE.Color(c));
+const ROOF = new THREE.Color(THEME.scene.roof), WHITE = new THREE.Color("#ffffff");
+/** A building keeps the same colour every time: it is picked from where the building stands. */
+const wallOf = (b: SiteBuilding) => WALLS[Math.abs(Math.round(b.cx * 3.1 + b.cy * 7.3)) % WALLS.length];
 
 /**
  * All surrounding buildings as two meshes: walls, with texture coordinates for a window grid, and roofs.
@@ -128,9 +131,11 @@ export function buildingsGeometry(list: SiteBuilding[], bay: number, storey = 3.
   const wall = { pos: [] as number[], col: [] as number[], uv: [] as number[] };
   const roof = { pos: [] as number[], col: [] as number[] };
   for (const b of list) {
-    const r = b.ring, c = b.guessed ? GUESSED : KNOWN, h = b.h;
+    // A guessed height is shown by a paler building, whatever its colour.
+    const r = b.ring, h = b.h, c = b.guessed ? wallOf(b).clone().lerp(WHITE, 0.6) : wallOf(b);
+    const top = c.clone().lerp(b.guessed ? WHITE : ROOF, 0.55);
     const tris = THREE.ShapeUtils.triangulateShape(v2(r), []);
-    for (const t of tris) for (const k of t) { roof.pos.push(r[k].x, h, -r[k].y); roof.col.push(c.r, c.g, c.b); }
+    for (const t of tris) for (const k of t) { roof.pos.push(r[k].x, h, -r[k].y); roof.col.push(top.r, top.g, top.b); }
     const v = Math.max(1, Math.round(h / storey));
     for (let i = 0; i < r.length; i++) {
       const p = r[i], q = r[(i + 1) % r.length];

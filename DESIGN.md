@@ -29,6 +29,13 @@ colors:
     building: "#e2e2e2"
     building-estimated: "#f2f2f2"
     plot: "#ffffff"
+    neighbour-1: "#ebe6dc"
+    neighbour-2: "#e6d9c2"
+    neighbour-3: "#dccdb4"
+    neighbour-4: "#dcc0b0"
+    neighbour-5: "#c9d3dc"
+    neighbour-6: "#cfd6cb"
+    roof: "#c9c8c4"
     use-condo: "#f08c4a"
     use-hotel: "#a48fd4"
     use-office: "#57b0a6"
@@ -208,7 +215,7 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Selected design | | Walls in the building type's colour (`scene.use-condo`, `use-hotel`, `use-office`, `use-retail`), with glazing, trim, roof and outline derived from it as darker and lighter tints |
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
-| Surroundings | base map | `scene.building` with `scene.building-window` windows; `scene.building-estimated` where the height is a guess; `scene.marking` road centre lines |
+| Surroundings | base map | one of six muted wall colours (`scene.neighbour-1` to `neighbour-6`), fixed per building by its position, with `scene.building-window` windows and a roof leaning to `scene.roof`; the same colour mixed well towards white where the height is a guess; `scene.marking` road centre lines |
 | Sun | | `scene.sun`: far off in the sky, the sun and a dashed path for the chosen day with a dot on each hour; on the ground, a dial round the plot with the same hours and an arrow showing where the sunlight comes from |
 | Sky and light | | `scene.sky-top` overhead fading to `scene.sky` at the horizon; towards sunrise and sunset these shift to `scene.sky-top-dawn` and `scene.sky-dawn`, and sunlight to `scene.sun-low` |
 

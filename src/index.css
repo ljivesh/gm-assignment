@@ -40,6 +40,7 @@
   /* 3D scene colours the legend has to match (see src/app/theme.ts). */
   --scene-estimated: #f2f2f2;
   --scene-planted: #b9d3a8;
+  --scene-sun: #f5a524;
 }
 
 @theme inline {
@@ -69,6 +70,7 @@
   --color-ok-ink: var(--ok-ink);
   --color-scene-estimated: var(--scene-estimated);
   --color-scene-planted: var(--scene-planted);
+  --color-scene-sun: var(--scene-sun);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;
@@ -103,6 +105,7 @@
 .tag { white-space: nowrap; font: 600 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; padding: 2px 6px; border-radius: 6px; pointer-events: none; box-shadow: var(--shadow-float); }
 .tag-road { background: var(--brand-ink); color: #fff; }
 .tag-height { background: var(--card); color: var(--foreground); }
+.tag-hour { background: transparent; box-shadow: none; padding: 0; margin-top: -14px; font-weight: 500; font-size: 11px; color: var(--muted-foreground); }
 
 /* When the map is the small inset, drop its zoom buttons and scale bar and keep the attribution folded. */
 .map-inset .maplibregl-ctrl-top-right, .map-inset .maplibregl-ctrl-bottom-left { display: none; }

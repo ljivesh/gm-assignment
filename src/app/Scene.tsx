@@ -276,6 +276,56 @@ function useDaylight() {
   }, [day, hour]);
 }
 
+const sunDir = (day: number, hour: number) => {
+  const { altitude, azimuth } = sunPosition(day, hour);
+  const alt = (altitude * Math.PI) / 180, az = (azimuth * Math.PI) / 180;
+  // Scene axes: x is east, y is up, z is minus north.
+  return { altitude, v: new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)) };
+};
+
+/**
+ * The sun made visible: a disc far off in the sky, and close to the plot its path for the chosen day (a dot on each
+ * hour), the sun's place on it now, and a ray from there to the plot, so it is plain which faces the light reaches.
+ */
+function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
+  const { day, hour } = useSun();
+  const now = sunDir(day, hour);
+  const path = useMemo(() => {
+    const pts: [number, number, number][] = [], hours: { at: [number, number, number]; label: string }[] = [];
+    for (let h = 5.5; h <= 19; h += 0.125) {
+      const s = sunDir(day, h);
+      if (s.altitude < 0) continue;
+      const at: [number, number, number] = [x + s.v.x * reach, s.v.y * reach, z + s.v.z * reach];
+      pts.push(at);
+      if (Number.isInteger(h)) hours.push({ at, label: String(h) });
+    }
+    return { pts, hours };
+  }, [day, x, z, reach]);
+  if (path.pts.length < 2) return null;
+  const up = now.altitude > 0;
+  const near: [number, number, number] = [x + now.v.x * reach, now.v.y * reach, z + now.v.z * reach];
+  return (
+    <>
+      <Line points={path.pts} color={C.sun} lineWidth={1.5} dashed dashSize={reach * 0.02} gapSize={reach * 0.015} transparent opacity={0.8} fog={false} />
+      {path.hours.map((h) => (
+        <group key={h.label} position={h.at}>
+          <mesh><sphereGeometry args={[reach * 0.008, 10, 8]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
+          {Number(h.label) % 2 === 0 && <Html center zIndexRange={[4, 0]} className="tag tag-hour">{h.label}:00</Html>}
+        </group>
+      ))}
+      {up && (
+        <>
+          <Line points={[near, [x, 0.5, z]]} color={C.sun} lineWidth={1.5} transparent opacity={0.6} fog={false} />
+          <mesh position={near}><sphereGeometry args={[reach * 0.028, 20, 14]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
+          <mesh position={near}><sphereGeometry args={[reach * 0.05, 20, 14]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.22} depthWrite={false} /></mesh>
+          <mesh position={[x + now.v.x * 2000, now.v.y * 2000, z + now.v.z * 2000]}><sphereGeometry args={[55, 24, 16]} /><meshBasicMaterial color="#fff3d6" fog={false} /></mesh>
+          <mesh position={[x + now.v.x * 2000, now.v.y * 2000, z + now.v.z * 2000]}><sphereGeometry args={[130, 24, 16]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.25} depthWrite={false} /></mesh>
+        </>
+      )}
+    </>
+  );
+}
+
 /** Sunlight, sky light, a sky dome and fog, all set by the time of day. */
 function Daylight({ x, z }: { x: number; z: number }) {
   const d = useDaylight();
@@ -318,6 +368,7 @@ export default function Scene(props: Props) {
   return (
     <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
       <Daylight x={c.x} z={-c.y} />
+      {plot.length >= 3 && <SunPath x={c.x} z={-c.y} reach={Math.max(140, (design?.height ?? 30) * 1.6, ...plot.map((p) => Math.hypot(p.x - c.x, p.y - c.y) * 3))} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c.x, 0, -c.y]} receiveShadow>
         <planeGeometry args={[5000, 5000]} />
         <meshStandardMaterial color={C.ground} roughness={1} />

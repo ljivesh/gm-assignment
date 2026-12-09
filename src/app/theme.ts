@@ -37,6 +37,8 @@ export const THEME = {
     use: { condo: "#f08c4a", hotel: "#a48fd4", office: "#57b0a6", retail: "#e2b340" },
     /** Light at the ends of the day: low sun, the sky at the horizon and overhead. */
     sunLow: "#ffb074",
+    /** The sun itself, its path across the sky and the ray to the plot. */
+    sun: "#f5a524",
     skyDawn: "#f6dac6",
     skyTopDawn: "#bcc6dc",
     skyLight: "#ffffff",

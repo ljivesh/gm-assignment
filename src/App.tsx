@@ -234,6 +234,7 @@ export default function App() {
                 <div className="flex items-center gap-2"><span className="size-2.5" style={{ backgroundColor: THEME.scene.use[study.use] }} />Selected design · {USES[study.use].label.toLowerCase()}</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
                 <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
+                <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-scene-sun" />Sun, its path that day and its ray to the plot</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
                 <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
               </div>

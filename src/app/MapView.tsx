@@ -8,6 +8,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 maplibregl.setWorkerUrl(workerUrl);
 import type { LngLat } from "../core/geom";
+import { THEME } from "./theme";
 
 export type MapEdge = { road: boolean };
 
@@ -25,7 +26,7 @@ type Props = {
 };
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
-const ROAD = "#d9480f", EDGE = "#1f2933", ZONE = "#9a5b13";
+const ROAD = THEME.brand, EDGE = THEME.text, ZONE = THEME.zone, WHITE = THEME.surface, MUTED = THEME.textMuted;
 type Data = Parameters<GeoJSONSource["setData"]>[0];
 const fc = (features: unknown[]) => ({ type: "FeatureCollection", features }) as unknown as Data;
 
@@ -86,13 +87,13 @@ export default function MapView(props: Props) {
       for (const id of ["zones", "plot", "edges", "handles", "draft"]) map.addSource(id, { type: "geojson", data: empty });
       map.addLayer({ id: "zones-fill", type: "fill", source: "zones", paint: { "fill-color": ZONE, "fill-opacity": 0.1 } });
       map.addLayer({ id: "zones-line", type: "line", source: "zones", paint: { "line-color": ZONE, "line-width": 1.5, "line-opacity": 0.7, "line-dasharray": [3, 2] } });
-      map.addLayer({ id: "plot-fill", type: "fill", source: "plot", paint: { "fill-color": "#1f2933", "fill-opacity": 0.14 } });
+      map.addLayer({ id: "plot-fill", type: "fill", source: "plot", paint: { "fill-color": EDGE, "fill-opacity": 0.14 } });
       map.addLayer({ id: "edge-line", type: "line", source: "edges", layout: { "line-cap": "round" }, paint: { "line-color": ["case", ["==", ["get", "road"], 1], ROAD, EDGE], "line-width": ["case", ["==", ["get", "road"], 1], 5, 2.5] } });
-      map.addLayer({ id: "edge-hit", type: "line", source: "edges", paint: { "line-color": "#000", "line-opacity": 0, "line-width": 16 } });
-      map.addLayer({ id: "mid", type: "circle", source: "handles", filter: ["==", ["get", "kind"], "m"], paint: { "circle-radius": 4.5, "circle-color": "#fff", "circle-stroke-color": "#52606d", "circle-stroke-width": 1.5, "circle-opacity": 0.9 } });
-      map.addLayer({ id: "vertex", type: "circle", source: "handles", filter: ["==", ["get", "kind"], "v"], paint: { "circle-radius": 6.5, "circle-color": "#fff", "circle-stroke-color": "#1f2933", "circle-stroke-width": 2.5 } });
-      map.addLayer({ id: "draft-line", type: "line", source: "draft", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#1f2933", "line-width": 2, "line-dasharray": [2, 1.5] } });
-      map.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["case", ["==", ["get", "first"], 1], 7, 5], "circle-color": "#fff", "circle-stroke-color": ["case", ["==", ["get", "first"], 1], ROAD, "#1f2933"], "circle-stroke-width": 2.5 } });
+      map.addLayer({ id: "edge-hit", type: "line", source: "edges", paint: { "line-color": EDGE, "line-opacity": 0, "line-width": 16 } });
+      map.addLayer({ id: "mid", type: "circle", source: "handles", filter: ["==", ["get", "kind"], "m"], paint: { "circle-radius": 4.5, "circle-color": WHITE, "circle-stroke-color": MUTED, "circle-stroke-width": 1.5, "circle-opacity": 0.9 } });
+      map.addLayer({ id: "vertex", type: "circle", source: "handles", filter: ["==", ["get", "kind"], "v"], paint: { "circle-radius": 6.5, "circle-color": WHITE, "circle-stroke-color": EDGE, "circle-stroke-width": 2.5 } });
+      map.addLayer({ id: "draft-line", type: "line", source: "draft", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } });
+      map.addLayer({ id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": ["case", ["==", ["get", "first"], 1], 7, 5], "circle-color": WHITE, "circle-stroke-color": ["case", ["==", ["get", "first"], 1], ROAD, EDGE], "circle-stroke-width": 2.5 } });
       ready.current = true;
       if (live.current.zones) (map.getSource("zones") as GeoJSONSource).setData(live.current.zones as Data);
       render();

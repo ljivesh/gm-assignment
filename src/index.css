@@ -1,32 +1,45 @@
+/* Tokens here mirror the table in DESIGN.md. Change a value there first, then here and in src/app/theme.ts. */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-400.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-500.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-600.css";
 
+/* Light only. Without this line the components' dark styles would follow the visitor's system setting. */
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;
-  --background: #f7f6f3;
-  --foreground: #1f2933;
+  --radius: 8px;
+  /* Neutral chrome */
+  --background: #f5f5f5;
+  --foreground: #1a1a1a;
   --card: #ffffff;
-  --card-foreground: #1f2933;
+  --card-foreground: #1a1a1a;
   --popover: #ffffff;
-  --popover-foreground: #1f2933;
-  --primary: #1f2933;
+  --popover-foreground: #1a1a1a;
+  --primary: #1a1a1a;
   --primary-foreground: #ffffff;
-  --secondary: #f1f0ec;
-  --secondary-foreground: #1f2933;
-  --muted: #f1f0ec;
-  --muted-foreground: #616e7c;
-  --accent: #f1f0ec;
-  --accent-foreground: #1f2933;
-  --destructive: #c92a2a;
-  --border: #e4e7eb;
-  --input: #d5d9de;
-  --ring: #9aa5b1;
-  /* The tool's own colours: road and design (brand), allowed space (space), pass (ok). */
-  --brand: #d9480f;
+  --secondary: #f0f0f0;
+  --secondary-foreground: #1a1a1a;
+  --muted: #f0f0f0;
+  --muted-foreground: #5f5f5f;
+  --accent: #f0f0f0;
+  --accent-foreground: #1a1a1a;
+  --border: #e5e5e5;
+  --input: #8f8f8f;
+  --ring: #1a1a1a;
+  /* Colours that carry meaning. The plain value is for marks and fills; -ink is the same hue dark enough for text. */
+  --brand: #e8590c;
+  --brand-ink: #c2410c;
   --space: #1c7ed6;
-  --ok: #2b8a3e;
+  --space-ink: #1864ab;
+  --ok: #2f9e44;
+  --ok-ink: #237a36;
+  --destructive: #c92a2a;
+  /* 3D scene colours the legend has to match (see src/app/theme.ts). */
+  --scene-design: #f08c4a;
+  --scene-estimated: #f2f2f2;
 }
 
 @theme inline {
@@ -49,28 +62,47 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
   --color-space: var(--space);
+  --color-space-ink: var(--space-ink);
   --color-ok: var(--ok);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+  --color-ok-ink: var(--ok-ink);
+  --color-scene-design: var(--scene-design);
+  --color-scene-estimated: var(--scene-estimated);
+  /* Two radii: controls (6) and cards or floating panels (8). */
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  /* One shadow, for anything floating over the map or the 3D view. */
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.1), 0 0 0 1px rgb(0 0 0 / 0.04);
+  --font-sans: "Inter Variable", "IBM Plex Sans Thai", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* The type scale. Five styles; nothing else sets a font size. */
+@utility type-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.005em; }
+@utility type-body { font-size: 13px; line-height: 18px; }
+@utility type-caption { font-size: 12px; line-height: 16px; }
+@utility type-label { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+@utility type-figure { font-size: 18px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Every number: digits of equal width, so columns line up and values do not shift as they change. */
+@utility num { font-variant-numeric: tabular-nums; }
+
 @layer base {
-  * { @apply border-border outline-ring/50; }
+  * { @apply border-border; }
   html, body, #root { height: 100%; }
-  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  body { @apply bg-background text-foreground font-sans type-body antialiased; font-feature-settings: "cv11", "ss03"; }
+  /* Keyboard focus is always visible, on every control. */
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* Icons: one stroke weight everywhere. Size comes from size-4 (16 px) or size-3.5 (14 px, compact bars). */
+  svg.lucide { stroke-width: 1.75; }
 }
 
 /* The map fills whatever box it is given. */
-.map { width: 100%; height: 100%; }
+.map { width: 100%; height: 100%; font-family: var(--font-sans); }
 
-/* Labels placed inside the 3D scene. */
-.tag { white-space: nowrap; font: 600 11.5px/1 ui-sans-serif, system-ui, sans-serif; padding: 4px 7px; border-radius: 4px; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-.tag-road { background: var(--brand); color: #fff; }
-.tag-height { background: #fff; color: var(--foreground); }
+/* Labels placed inside the 3D scene: caption size, semibold. */
+.tag { white-space: nowrap; font: 600 12px/16px var(--font-sans); font-variant-numeric: tabular-nums; padding: 2px 6px; border-radius: 6px; pointer-events: none; box-shadow: var(--shadow-float); }
+.tag-road { background: var(--brand-ink); color: #fff; }
+.tag-height { background: var(--card); color: var(--foreground); }
 
 /* When the map is the small inset, drop its zoom buttons and scale bar and keep the attribution folded. */
 .map-inset .maplibregl-ctrl-top-right, .map-inset .maplibregl-ctrl-bottom-left { display: none; }

@@ -6,6 +6,7 @@ import type { UseType } from "../core/rules";
 import { cn } from "@/lib/utils";
 import { BuildingInputs, RoadInputs, type PanelEdge } from "./Inputs";
 import type { Step } from "./TopBar";
+import { SectionTitle, Stat } from "./ui";
 
 type Props = {
   result: Result | null;
@@ -32,11 +33,12 @@ const n1 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 1, 
 
 function Section({ title, onEdit, children }: { title: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
-    <section className="border-b px-4 py-3.5">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        {onEdit && <button onClick={onEdit} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Pencil className="size-3" />Edit</button>}
-      </div>
+    <section className="border-b p-4">
+      <SectionTitle action={onEdit && (
+        <button type="button" onClick={onEdit} className="-my-1 flex h-6 items-center gap-1 rounded-md px-1 type-caption text-muted-foreground hover:bg-accent hover:text-foreground">
+          <Pencil className="size-3.5" aria-hidden />Edit
+        </button>
+      )}>{title}</SectionTitle>
       {children}
     </section>
   );
@@ -48,11 +50,11 @@ export default function LeftPanel(p: Props) {
     <aside className="flex w-full shrink-0 flex-col overflow-y-auto border-r bg-card lg:w-[320px]">
       <Section title="Plot" onEdit={() => p.onStep("plot")}>
         <div className="grid grid-cols-3 gap-2">
-          <div><div className="text-xs text-muted-foreground">Area</div><div className="font-semibold tabular-nums">{r ? `${n0(r.plotArea)} m²` : "–"}</div></div>
-          <div><div className="text-xs text-muted-foreground">Max floor area</div><div className="font-semibold tabular-nums">{r?.maxFloorArea ? `${n0(r.maxFloorArea)} m²` : "–"}</div></div>
-          <div><div className="text-xs text-muted-foreground">Frontage</div><div className="font-semibold tabular-nums">{r?.frontage ? `${n1(r.frontage)} m` : "none"}</div></div>
+          <Stat label="Area" value={r ? `${n0(r.plotArea)} m²` : "–"} />
+          <Stat label="Max floor area" value={r?.maxFloorArea ? `${n0(r.maxFloorArea)} m²` : "–"} />
+          <Stat label="Frontage" value={r?.frontage ? `${n1(r.frontage)} m` : "None"} />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{p.blockName ? `Block ${p.blockName}` : "Outside zone ย.9"}{p.blockName && !p.hasSite ? " · surroundings loading or not available" : ""}</p>
+        <p className="mt-2 type-caption text-muted-foreground">{p.blockName ? `Block ${p.blockName}` : "Outside zone ย.9"}{p.blockName && !p.hasSite ? " · surroundings loading or not available" : ""}</p>
       </Section>
 
       <Section title="Road">
@@ -71,21 +73,21 @@ export default function LeftPanel(p: Props) {
             return (
               <button
                 key={d.id} onClick={() => p.onDesign(d.id)} aria-pressed={on}
-                className={cn("w-full rounded-lg border px-3 py-2.5 text-left transition-colors", on ? "border-brand bg-brand/5 ring-1 ring-brand" : "hover:bg-accent")}
+                className={cn("w-full rounded-lg border p-3 text-left transition-colors", on ? "border-brand bg-brand/5 ring-1 ring-brand" : "hover:bg-accent")}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{d.name}</span>
-                  <Badge variant="outline" className={d.passes ? "border-ok/40 text-ok" : "border-destructive/40 text-destructive"}>{d.passes ? "Passes" : "Fails"}</Badge>
+                  <Badge variant="outline" className={d.passes ? "border-ok/50 text-ok-ink" : "border-destructive/50 text-destructive"}>{d.passes ? "Passes" : "Fails"}</Badge>
                 </div>
-                <div className="mt-0.5 text-lg font-semibold tabular-nums leading-tight">{n0(d.gfa)} m²</div>
-                <div className="mt-0.5 text-xs text-muted-foreground">{d.floors.length} {d.floors.length === 1 ? "floor" : "floors"} · {n1(d.height)} m · FAR {d.far.toFixed(2)} · {Math.round((d.openArea / r.plotArea) * 100)}% open</div>
+                <div className="type-figure mt-1">{n0(d.gfa)} m²</div>
+                <div className="num mt-1 type-caption text-muted-foreground">{d.floors.length} {d.floors.length === 1 ? "floor" : "floors"} · {n1(d.height)} m · FAR {d.far.toFixed(2)} · {Math.round((d.openArea / r.plotArea) * 100)}% open</div>
               </button>
             );
           })}
         </div>
       </Section>
 
-      <footer className="mt-auto space-y-1.5 px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
+      <footer className="mt-auto space-y-2 p-4 type-caption text-muted-foreground">
         <p>A first-pass study, not a permit check. Zone outlines are a copy of the city's map; the legal map is the one attached to the regulation. Side walls are assumed to have windows, and the plot's road edge is taken as the road boundary.</p>
         <p>Surroundings © OpenStreetMap contributors. <a className="underline underline-offset-2 hover:text-foreground" href="/writeup">Method and limits</a></p>
       </footer>

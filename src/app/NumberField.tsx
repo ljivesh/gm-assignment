@@ -9,9 +9,9 @@ export default function NumberField({ value, min, max, step, onCommit, label, un
   useEffect(() => setText(String(value)), [value]);
   const valid = (t: string) => { const v = Number(t); return t.trim() !== "" && Number.isFinite(v) && v >= min && v <= max; };
   return (
-    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+    <span className="inline-flex items-center gap-2 type-caption text-muted-foreground">
       <Input
-        className="h-8 w-[4.5rem] px-2 text-right tabular-nums text-foreground" type="number" inputMode="decimal" aria-label={label}
+        className="num w-[4.5rem] px-2 text-right text-foreground" type="number" inputMode="decimal" aria-label={label}
         aria-invalid={!valid(text)} title={`${min} to ${max} ${unit}`}
         value={text} min={min} max={max} step={step}
         onChange={(e) => { setText(e.target.value); if (valid(e.target.value)) onCommit(Number(e.target.value)); }}

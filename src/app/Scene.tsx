@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { Design, Slice } from "../core/analyse";
 import { centroid, pointInRing, type Ring } from "../core/geom";
 import { buildingsGeometry, flatShape, mergePrisms, outlines, roadsGeometry, shell } from "./meshes";
+import { THEME } from "./theme";
 import type { Site } from "./site";
 
 export type SceneEdge = { road: boolean; width: number; name: string };
@@ -22,7 +23,7 @@ type Props = {
 };
 
 const RADIUS = 560;
-const ACCENT = "#d9480f";
+const C = THEME.scene;
 
 function useDisposable<T extends THREE.BufferGeometry | null>(make: () => T, deps: unknown[]): T {
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -53,8 +54,8 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   const elevated = useDisposable(() => roadsGeometry(near.elevated, 11), [near]);
   return (
     <>
-      <mesh geometry={ground} receiveShadow><meshStandardMaterial color="#faf9f6" roughness={1} side={THREE.DoubleSide} /></mesh>
-      <mesh geometry={elevated} castShadow><meshStandardMaterial color="#b9b5ab" roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={elevated} castShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={buildings} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={THREE.DoubleSide} /></mesh>
     </>
   );
@@ -65,13 +66,13 @@ function PlotMarks({ plot, edges }: { plot: Ring; edges: SceneEdge[] }) {
   if (plot.length < 3) return null;
   return (
     <>
-      {fill && <mesh geometry={fill} receiveShadow><meshStandardMaterial color="#ffffff" roughness={1} side={THREE.DoubleSide} /></mesh>}
+      {fill && <mesh geometry={fill} receiveShadow><meshStandardMaterial color={C.plot} roughness={1} side={THREE.DoubleSide} /></mesh>}
       {plot.map((a, i) => {
         const b = plot[(i + 1) % plot.length], e = edges[i];
         const road = !!e?.road;
         return (
           <group key={i}>
-            <Line points={[[a.x, 0.2, -a.y], [b.x, 0.2, -b.y]]} color={road ? ACCENT : "#1f2933"} lineWidth={road ? 4 : 2} />
+            <Line points={[[a.x, 0.2, -a.y], [b.x, 0.2, -b.y]]} color={road ? THEME.brand : THEME.text} lineWidth={road ? 4 : 2} />
             {road && (
               <Html position={[(a.x + b.x) / 2, 0.5, -(a.y + b.y) / 2]} center zIndexRange={[5, 0]} className="tag tag-road">
                 {e.name || "Road"} · {e.width} m
@@ -95,10 +96,10 @@ function Envelope({ slices }: { slices: Slice[] }) {
   return (
     <>
       <mesh geometry={mass} renderOrder={2}>
-        <meshBasicMaterial color="#1c7ed6" transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={THEME.space} transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
       <lineSegments geometry={lines} renderOrder={3}>
-        <lineBasicMaterial color="#1864ab" transparent opacity={0.45} depthWrite={false} />
+        <lineBasicMaterial color={THEME.spaceLine} transparent opacity={0.45} depthWrite={false} />
       </lineSegments>
     </>
   );
@@ -113,9 +114,9 @@ function Building({ design }: { design: Design }) {
   return (
     <>
       <mesh geometry={mass} castShadow receiveShadow>
-        <meshStandardMaterial color="#f08c4a" roughness={0.75} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+        <meshStandardMaterial color={C.design} roughness={0.75} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
       </mesh>
-      <lineSegments geometry={lines}><lineBasicMaterial color="#7a2e0b" transparent opacity={0.55} /></lineSegments>
+      <lineSegments geometry={lines}><lineBasicMaterial color={C.designLine} transparent opacity={0.55} /></lineSegments>
       <Html position={[tc.x, top.z1 + 2, -tc.y]} center zIndexRange={[5, 0]} className="tag tag-height">
         {design.height.toFixed(1)} m · {design.floors.length} floors
       </Html>
@@ -166,13 +167,13 @@ export default function Scene(props: Props) {
   const c = plot.length >= 3 ? centroid(plot) : { x: 0, y: 0 };
   return (
     <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
-      <color attach="background" args={["#e9eef1"]} />
-      <fog attach="fog" args={["#e9eef1", 520, 1150]} />
-      <hemisphereLight args={["#ffffff", "#d8d4ca", 1.9]} />
+      <color attach="background" args={[C.sky]} />
+      <fog attach="fog" args={[C.sky, 520, 1150]} />
+      <hemisphereLight args={[C.skyLight, C.groundLight, 1.9]} />
       <Sun x={c.x} z={-c.y} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c.x, 0, -c.y]} receiveShadow>
         <planeGeometry args={[5000, 5000]} />
-        <meshStandardMaterial color="#e8e6df" roughness={1} />
+        <meshStandardMaterial color={C.ground} roughness={1} />
       </mesh>
       {site && <Context site={site} plot={plot} />}
       <PlotMarks plot={plot} edges={edges} />

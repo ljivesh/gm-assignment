@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { pointInRing, ringArea, type Pt, type Ring, type Shape } from "../core/geom";
 import type { SiteBuilding, SiteRoad } from "./site";
+import { THEME } from "./theme";
 
 const v2 = (r: Ring) => r.map((p) => new THREE.Vector2(p.x, p.y));
 
@@ -81,7 +82,7 @@ export function flatShape(shape: Shape, y: number): THREE.BufferGeometry | null 
   return g;
 }
 
-const KNOWN = new THREE.Color("#dedad2"), GUESSED = new THREE.Color("#f0eee9");
+const KNOWN = new THREE.Color(THEME.scene.building), GUESSED = new THREE.Color(THEME.scene.buildingEstimated);
 
 /** All surrounding buildings as one mesh. Buildings whose height is a guess are drawn paler. */
 export function buildingsGeometry(list: SiteBuilding[]): THREE.BufferGeometry {

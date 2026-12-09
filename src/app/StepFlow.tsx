@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { UseType } from "../core/rules";
 import { BuildingInputs, RoadInputs, type PanelEdge } from "./Inputs";
 import { STEPS, type Step } from "./TopBar";
+import { FLOAT, Notice, Stat } from "./ui";
 
 type Props = {
   step: Exclude<Step, "results">;
@@ -51,11 +52,11 @@ export default function StepFlow(p: Props) {
         </p>
         {p.hasPlot && !p.drawing && p.plotArea !== null && (
           <div className="flex gap-6 rounded-md bg-muted px-3 py-2">
-            <div><div className="text-xs text-muted-foreground">Plot area</div><div className="font-semibold tabular-nums">{n0(p.plotArea)} m²</div></div>
-            {p.blockName && <div><div className="text-xs text-muted-foreground">Zone block</div><div className="font-semibold">{p.blockName}</div></div>}
+            <Stat label="Plot area" value={`${n0(p.plotArea)} m²`} />
+            {p.blockName && <Stat label="Zone block" value={p.blockName} />}
           </div>
         )}
-        {!p.drawing && p.plotProblem && <p className="rounded-md border border-brand/30 bg-brand/5 px-3 py-2 text-[13px]">{p.plotProblem}</p>}
+        {!p.drawing && p.plotProblem && <Notice>{p.plotProblem}</Notice>}
         <div className="flex gap-2">
           <Button variant={p.hasPlot && !p.drawing ? "outline" : "default"} size="sm" onClick={p.onDraw}>
             <PenLine />{p.drawing ? "Cancel drawing" : p.hasPlot ? "Draw again" : "Start drawing"}
@@ -84,16 +85,16 @@ export default function StepFlow(p: Props) {
   }
 
   return (
-    <div className="absolute left-3 top-3 z-10 w-[min(380px,calc(100%-4.5rem))] rounded-xl border bg-card/95 shadow-lg backdrop-blur">
+    <div className={`absolute left-3 top-3 z-10 w-[min(380px,calc(100%-4.5rem))] ${FLOAT}`}>
       <div className="border-b px-4 py-3">
-        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Step {i + 1} of {STEPS.length}</div>
-        <h2 className="text-base font-semibold">{TITLE[p.step]}</h2>
+        <div className="type-label text-muted-foreground">Step {i + 1} of {STEPS.length}</div>
+        <h2 className="type-title mt-1">{TITLE[p.step]}</h2>
       </div>
-      <div className="space-y-3 px-4 py-3">{body}</div>
+      <div className="space-y-3 px-4 py-4">{body}</div>
       <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
         {i > 0 ? <Button variant="ghost" size="sm" onClick={() => p.onStep(STEPS[i - 1].id)}><ArrowLeft />Back</Button> : <span />}
         <div className="flex items-center gap-3">
-          {blocked && <span className="max-w-[11rem] text-right text-xs leading-tight text-muted-foreground">{p.step === "plot" && p.plotProblem && !p.drawing ? "Fix the plot to continue." : blocked}</span>}
+          {blocked && <span className="max-w-44 text-right type-caption text-muted-foreground">{p.step === "plot" && p.plotProblem && !p.drawing ? "Fix the plot to continue." : blocked}</span>}
           <Button size="sm" disabled={!!blocked} onClick={() => p.onStep(STEPS[i + 1].id)}>
             {p.step === "use" ? "Show results" : "Continue"}<ArrowRight />
           </Button>

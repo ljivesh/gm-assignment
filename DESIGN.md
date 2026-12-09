@@ -1,0 +1,262 @@
+---
+version: alpha
+name: Plot study
+description: A working tool for reading a building plot. Neutral chrome, colour only where it carries meaning, numbers first.
+colors:
+  primary: "#1a1a1a"
+  on-primary: "#ffffff"
+  canvas: "#f5f5f5"
+  surface: "#ffffff"
+  subtle: "#f0f0f0"
+  border: "#e5e5e5"
+  control-border: "#8f8f8f"
+  text: "#1a1a1a"
+  text-secondary: "#5f5f5f"
+  brand: "#e8590c"
+  brand-ink: "#c2410c"
+  space: "#1c7ed6"
+  space-ink: "#1864ab"
+  ok: "#2f9e44"
+  ok-ink: "#237a36"
+  fail: "#c92a2a"
+  zone: "#a8641b"
+  scene:
+    sky: "#f0f1f2"
+    ground: "#e8e8e8"
+    road: "#fafafa"
+    elevated-road: "#b5b5b5"
+    building: "#e2e2e2"
+    building-estimated: "#f2f2f2"
+    plot: "#ffffff"
+    design: "#f08c4a"
+    design-line: "#7a2e0b"
+typography:
+  title:
+    fontFamily: Inter Variable
+    fontSize: 15px
+    fontWeight: 600
+    lineHeight: 20px
+    letterSpacing: -0.005em
+  body:
+    fontFamily: Inter Variable
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 18px
+  caption:
+    fontFamily: Inter Variable
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+  label:
+    fontFamily: Inter Variable
+    fontSize: 11px
+    fontWeight: 600
+    lineHeight: 14px
+    letterSpacing: 0.06em
+  figure:
+    fontFamily: Inter Variable
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 22px
+    letterSpacing: -0.01em
+    fontFeature: tnum
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+rounded:
+  control: 6px
+  card: 8px
+  pill: 9999px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: 32px
+  button-outline:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: 32px
+  toolbar-item:
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: 28px
+  number-field:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: 32px
+  panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    padding: 16px
+  floating-panel:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+  design-card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: 12px
+  notice:
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+    padding: 12px
+  scene-label-road:
+    backgroundColor: "{colors.brand-ink}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.control}"
+---
+
+# Plot study design language
+
+This file is the source of truth for how the tool looks. The tokens above are mirrored in two places and nowhere else: `src/index.css` (CSS variables and the type utilities) and `src/app/theme.ts` (the map layers and the 3D scene, which cannot read CSS variables). Change a value here first, then in those two files.
+
+It follows the [DESIGN.md format](https://github.com/google-labs-code/design.md) (alpha), [WCAG 2.2 level AA](https://www.w3.org/TR/WCAG22/), the naming style of the [Design Tokens Format 2025.10](https://www.designtokens.org/tr/2025.10/), and IBM Carbon's guidance for dense, task-focused ("productive") interfaces.
+
+## Overview
+
+A developer opens this tool to answer one question: what can be built on this plot? The plot, its surroundings and the numbers are the content. Everything else should get out of the way.
+
+1. **The map and the 3D view carry the colour; the chrome is neutral.** Panels are white on light grey with hairline borders.
+2. **Colour means something or it is not used.** Orange is the design and the road. Blue is the allowed space. Green and red are pass and fail. Brown is the zone on the map. No colour is decorative.
+3. **Numbers are the content.** Every figure uses digits of equal width and a fixed rounding rule, because people compare them and add them up.
+4. **Few choices, written down.** One typeface pair, five type styles, two radii, one shadow, one icon size. If something needs a sixth type style, the design is wrong, not the scale.
+
+The interface is light only.
+
+## Colors
+
+| Token | Value | Use | Contrast on white |
+|---|---|---|---|
+| `primary`, `text` | `#1a1a1a` | Text, primary button, focus ring, plot outline | 17.40 |
+| `text-secondary` | `#5f5f5f` | Labels, help text, clause references | 6.39 (5.60 on `subtle`) |
+| `canvas` | `#f5f5f5` | Page background | |
+| `surface` | `#ffffff` | Panels, cards, floating bars | |
+| `subtle` | `#f0f0f0` | Stat blocks, hover, tab track | |
+| `border` | `#e5e5e5` | Hairlines between sections; decorative, carries no meaning | |
+| `control-border` | `#8f8f8f` | Outline of inputs and checkboxes | 3.23 |
+| `brand` | `#e8590c` | The selected design, the road edge, the selection ring | 3.58 |
+| `brand-ink` | `#c2410c` | Brand as text, and behind white text | 5.18 |
+| `space` | `#1c7ed6` | The allowed space, only | 4.20 |
+| `space-ink` | `#1864ab` | Space as text or line | 6.09 |
+| `ok` | `#2f9e44` | Pass marks | 3.45 |
+| `ok-ink` | `#237a36` | Pass as text | 5.37 |
+| `fail` | `#c92a2a` | Fail marks and text, errors | 5.46 |
+| `zone` | `#a8641b` | Zone ย.9 shading and outline on the map | 4.66 |
+
+Rules:
+
+- Text uses `text`, `text-secondary` or an `-ink` colour. These all reach 4.5:1 on `surface`, `canvas` and `subtle`. The plain `brand`, `space` and `ok` are for marks, fills and lines, where 3:1 is the bar, and never for text.
+- Colour is never the only signal. Pass, fail, note and not-checked each have their own icon shape. The road edge is orange and also thicker and labelled. The allowed space is blue and also translucent with contour lines.
+- Tints are the same colour at low opacity (`brand` at 5% for a selected card, `ok` at 10% behind a pass summary). No new hex values.
+
+The 3D scene and the map use the same colours for the same things. The legend reads its swatches from these tokens, so it cannot drift from what is drawn.
+
+| Meaning | Map | 3D scene |
+|---|---|---|
+| Plot | `text` outline, `text` fill at 14% | `text` outline on `scene.plot` |
+| Road edge | `brand`, thicker line | `brand` line, `brand-ink` label |
+| Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
+| Selected design | | `scene.design` faces, `scene.design-line` floor lines |
+| Zone ย.9 | `zone` at 10%, dashed outline | |
+| Surroundings | base map | `scene.building`; `scene.building-estimated` where the height is a guess |
+
+`scene.design` is a lighter tint of `brand`, so the mass still reads as orange once it is lit and shaded.
+
+## Typography
+
+Inter for Latin text and figures, IBM Plex Sans Thai for Thai (road names, ย.9). Both are bundled with the site; nothing is fetched from a font server. Weights: 400, 500 for emphasis, 600 for titles and figures.
+
+| Style | Utility | Size / line | Use |
+|---|---|---|---|
+| title | `type-title` | 15 / 20, 600 | App name, panel and card titles |
+| body | `type-body` | 13 / 18, 400 | The default for everything |
+| caption | `type-caption` | 12 / 16, 400 | Help text, units, clause references, legend, 3D labels (600) |
+| label | `type-label` | 11 / 14, 600, uppercase | Section headings, step counter |
+| figure | `type-figure` | 18 / 22, 600 | The one large number on a design card |
+
+- No other font sizes. Do not write `text-sm`, `text-[13px]` or similar.
+- Every number gets `num` (tabular figures): stats, tables, inputs, badges with counts.
+- The write-up page is long-form reading, so it uses the same faces one step larger (15 / 24 body) and the same table and label styles.
+
+## Layout
+
+A 4 px grid. Spacing tokens: 4, 8, 12, 16, 24.
+
+- Panel padding 16. Gap between a section title and its content 12. Gap between controls 8. Gap between a line and its caption 4.
+- Top bar 48 high. Left panel 320 wide, inspector 360 wide, the canvas takes the rest.
+- Controls are 32 high. Items inside the floating toolbar are 28. Nothing interactive is smaller than 24 × 24, except links inside a sentence.
+- Dense sections are fine (the checklist, the floor schedule). The page as a whole keeps resting space: the canvas is never covered by more than the toolbar, the legend and the map inset.
+- Below 1024 px the panels stack under the canvas.
+
+## Elevation & Depth
+
+Two levels only.
+
+- **Flat:** everything inside a panel. Separation comes from 1 px `border` hairlines, not shadows.
+- **Floating:** anything that sits over the map or the 3D view (step card, toolbar, legend, map inset, scene labels). One shadow, `shadow-float`: `0 4px 16px rgb(0 0 0 / 0.10), 0 0 0 1px rgb(0 0 0 / 0.04)`, on an opaque `surface`.
+
+No blur, no translucency in the chrome. Translucency is reserved for the allowed space in 3D.
+
+## Shapes
+
+- `rounded.control` 6 px: buttons, inputs, toggles, notices, inline boxes, scene labels.
+- `rounded.card` 8 px: design cards, floating panels, the map inset.
+- `rounded.pill`: step chips and status badges only.
+- Legend swatches are square, like the things they stand for.
+
+## Motion
+
+Almost none. Colour changes on hover and selection use the browser default transition from the components (about 150 ms). The map eases to a new plot over 600 ms. The 3D camera cuts. Nothing animates on its own, and nothing delays a number from updating.
+
+## Voice & Content Strategy
+
+- Sentence case everywhere. The `label` style is uppercase by styling, not by typing.
+- Plain words. Say what the rule is and what the plot has: "4.60 m · at least 1.20 m from the road boundary".
+- A rule that was not checked says "Not checked". It never reads as a pass.
+- Every rule and check cites its clause in `caption`, `text-secondary`.
+- Units have a space before them: `12 m`, `1,400 m²`. Thousands use a comma.
+- Rounding: areas to whole m² in summaries and cards; 0.1 m² in the floor schedule, which must sum exactly; heights and widths to 0.1 m; setbacks to 0.01 m; ratios to two decimals.
+- Buttons say what they do: "Show results", "Go to the road step". No "OK" or "Submit".
+
+## Components
+
+Built from shadcn/ui primitives in `src/components/ui/`, whose defaults are set once to these tokens, and the shared pieces in `src/app/ui.tsx`. Call sites do not restyle them.
+
+- **Button.** Primary (dark fill) for the one main action in view; outline for secondary; ghost inside bars. 32 high, `body` 500.
+- **Segmented control.** Building type. The selected segment is the dark fill.
+- **Number field.** Right-aligned, tabular, unit in `caption` after it. Invalid input is marked and not applied; leaving the field restores the last valid value.
+- **Section title** (`SectionTitle`). `label`, `text-secondary`, optional action on the right.
+- **Stat** (`Stat`). `caption` label over a semibold tabular value.
+- **Notice** (`Notice`). The one way to say "you need to act on this": `brand` at 5% with a 40% `brand` border, warning icon in `brand-ink`, optional button. Used for no road, outside the zone, nothing fits.
+- **Design card.** Name, pass or fail badge, the floor area as `figure`, one `caption` line of facts. Selected: `brand` border and ring, `brand` 5% fill.
+- **Badge.** Pill, outline, `ok-ink` or `fail` text.
+- **Tabs.** Checklist, Floor areas, Rules. Track in `subtle`.
+- **Floating panel** (`FLOAT`). `surface`, 8 px radius, hairline, `shadow-float`.
+- **Legend.** Square swatches taken from the tokens; a line swatch for the road edge.
+- **Scene label.** `caption` 600 on `surface`; the road label is white on `brand-ink`.
+
+**Icons.** Lucide only. 16 px (`size-4`), stroke 1.75, in the text colour. 14 px (`size-3.5`) inside 28 px toolbar items and small text buttons. An action has an icon and a label; an icon-only button needs `title` and `aria-label`. Only status icons are coloured: check circle `ok-ink`, cross circle `fail`, info and question circles `text-secondary`.
+
+**Focus.** Every control shows a 2 px `primary` outline, offset 2 px, on keyboard focus.
+
+## Do's and Don'ts
+
+- Do take colours from the tokens. Don't type a hex value in a component, a map layer or a 3D material.
+- Do use blue for the allowed space only. Don't use it for links, info boxes or selection.
+- Do use `brand` for the design, the road and selection. Don't use it to decorate headings or buttons.
+- Do use an `-ink` colour for coloured text. Don't put `brand`, `space` or `ok` text on white; they fail 4.5:1.
+- Do use one of the five type utilities. Don't set a font size any other way.
+- Do put `num` on anything numeric. Don't let digits shift width between values.
+- Do separate with hairlines inside panels. Don't add shadows there; the shadow means "floating over the canvas".
+- Do pair every coloured status with an icon or a label. Don't rely on colour alone.
+- Do keep targets at 24 × 24 px or more. Don't shrink a control to fit; move it.

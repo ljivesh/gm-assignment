@@ -6,6 +6,7 @@ import { Box, Crosshair, Layers, Maximize2 } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { FLOAT } from "./app/ui";
 import type { PanelEdge, Show } from "./app/Inputs";
 import Inspector from "./app/Inspector";
 import LeftPanel from "./app/LeftPanel";
@@ -19,7 +20,7 @@ import { decode, encode, EXAMPLE, type Study } from "./app/state";
 const DEFAULT_WIDTH = 10;
 const EMPTY: Study = { corners: [], choices: [], use: "condo", floorHeight: 3.2, station: null };
 const FULL = "absolute inset-0";
-const INSET = "absolute bottom-3 left-3 z-10 h-[190px] w-[270px] overflow-hidden rounded-lg border bg-card shadow-lg";
+const INSET = `absolute bottom-3 left-3 z-10 h-48 w-68 overflow-hidden ${FLOAT}`;
 
 export default function App() {
   const [zones, setZones] = useState<{ blocks: ZoneBlock[]; geojson: unknown } | null>(null);
@@ -156,8 +157,8 @@ export default function App() {
   const shown = [show.envelope && "envelope", show.design && "design"].filter(Boolean) as string[];
   const applied = [show.setbacks && "setbacks", show.height && "height"].filter(Boolean) as string[];
   const swap = (label: string) => (
-    <Button size="icon" variant="outline" className="absolute left-1.5 top-1.5 z-10 size-7 bg-card" title={label} aria-label={label} onClick={() => setMainView((v) => (v === "3d" ? "map" : "3d"))}>
-      <Maximize2 className="size-3.5" />
+    <Button size="icon" variant="outline" className="absolute left-2 top-2 z-10 size-7 bg-card" title={label} aria-label={label} onClick={() => setMainView((v) => (v === "3d" ? "map" : "3d"))}>
+      <Maximize2 className="size-3.5" aria-hidden />
     </Button>
   );
 
@@ -199,40 +200,40 @@ export default function App() {
 
           {results && (
             <>
-              <div className="absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-lg border bg-card/95 p-1 shadow-md backdrop-blur">
+              <div className={cn("absolute left-1/2 top-3 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto p-1", FLOAT)}>
                 <ToggleGroup type="multiple" size="sm" value={shown} onValueChange={(v) => setShow((s) => ({ ...s, envelope: v.includes("envelope"), design: v.includes("design") }))} aria-label="Show in 3D">
-                  <ToggleGroupItem value="envelope" className="gap-1.5 px-2.5 text-[13px] data-[state=on]:bg-space/10 data-[state=on]:text-space" title="Show the space a building may fill"><Layers className="size-3.5" />Allowed space</ToggleGroupItem>
-                  <ToggleGroupItem value="design" className="gap-1.5 px-2.5 text-[13px] data-[state=on]:bg-brand/10 data-[state=on]:text-brand" title="Show the selected design"><Box className="size-3.5" />Design</ToggleGroupItem>
+                  <ToggleGroupItem value="envelope" className="h-7 gap-1 px-2 data-[state=on]:bg-space/10 data-[state=on]:text-space-ink" title="Show the space a building may fill"><Layers className="size-3.5" aria-hidden />Allowed space</ToggleGroupItem>
+                  <ToggleGroupItem value="design" className="h-7 gap-1 px-2 data-[state=on]:bg-brand/10 data-[state=on]:text-brand-ink" title="Show the selected design"><Box className="size-3.5" aria-hidden />Design</ToggleGroupItem>
                 </ToggleGroup>
                 <span className="h-5 w-px shrink-0 bg-border" />
-                <span className="shrink-0 pl-1 text-xs text-muted-foreground">Rules applied</span>
+                <span className="shrink-0 pl-1 type-caption text-muted-foreground">Rules applied</span>
                 <ToggleGroup type="multiple" size="sm" value={applied} onValueChange={(v) => setShow((s) => ({ ...s, setbacks: v.includes("setbacks"), height: v.includes("height") }))} aria-label="Rules applied to the allowed space">
-                  <ToggleGroupItem value="setbacks" className="px-2.5 text-[13px] data-[state=on]:bg-primary/10" title="Switch the setbacks off to see what they remove">Setbacks</ToggleGroupItem>
-                  <ToggleGroupItem value="height" className="px-2.5 text-[13px] data-[state=on]:bg-primary/10" title="Switch the road height rule off to see what it removes">Road height</ToggleGroupItem>
+                  <ToggleGroupItem value="setbacks" className="h-7 px-2 data-[state=on]:bg-accent" title="Switch the setbacks off to see what they remove">Setbacks</ToggleGroupItem>
+                  <ToggleGroupItem value="height" className="h-7 px-2 data-[state=on]:bg-accent" title="Switch the road height rule off to see what it removes">Road height</ToggleGroupItem>
                 </ToggleGroup>
                 <span className="h-5 w-px shrink-0 bg-border" />
-                <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2.5 text-[13px]" onClick={() => setFocusKey((k) => k + 1)}><Crosshair className="size-3.5" />Recentre</Button>
+                <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={() => setFocusKey((k) => k + 1)}><Crosshair className="size-3.5" aria-hidden />Recentre</Button>
               </div>
               {(!show.setbacks || !show.height) && (
-                <div className="absolute left-1/2 top-[3.75rem] z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground shadow">
+                <div className="absolute left-1/2 top-14 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-1 type-caption text-primary-foreground shadow-float">
                   Showing the space without {!show.setbacks && !show.height ? "setbacks or the road height rule" : !show.setbacks ? "setbacks" : "the road height rule"}. Designs still obey every rule.
                 </div>
               )}
               {mainView === "map" && (
-                <div className="pointer-events-none absolute bottom-10 right-3 z-10 hidden rounded-lg border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-md backdrop-blur sm:block">
+                <div className={cn("pointer-events-none absolute bottom-10 right-3 z-10 hidden px-3 py-2 type-caption text-muted-foreground sm:block", FLOAT)}>
                   Drag a corner to reshape · click an edge to mark or unmark the road · right-click a corner to remove it
                 </div>
               )}
-              <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden rounded-lg border bg-card/95 px-3 py-2 text-xs shadow-md backdrop-blur", mainView === "3d" && "sm:block")}>
-                <div className="flex items-center gap-2"><span className="size-2.5 rounded-sm border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
-                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm bg-[#f08c4a]" />Selected design</div>
-                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm bg-brand" />Road edge</div>
-                <div className="mt-1 flex items-center gap-2"><span className="size-2.5 rounded-sm border bg-[#f0eee9]" />Paler buildings: height estimated</div>
-                <div className="mt-1.5 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
+              <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden space-y-1 px-3 py-2 type-caption", FLOAT, mainView === "3d" && "sm:block")}>
+                <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
+                <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-design" />Selected design</div>
+                <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
+                <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
+                <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
               </div>
             </>
           )}
-          {zonesError && <div className="absolute inset-x-3 bottom-10 z-20 rounded-md bg-destructive px-3 py-2 text-white">Zone data failed to load. Reload the page.</div>}
+          {zonesError && <div className="absolute inset-x-3 bottom-10 z-20 rounded-md bg-destructive px-3 py-2 font-medium text-white">Zone data failed to load. Reload the page.</div>}
         </main>
 
         {results && <Inspector result={result} design={design} notice={notice} onFix={() => notice && goTo(notice.to)} />}

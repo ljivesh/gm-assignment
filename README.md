@@ -21,7 +21,9 @@ npm run build    # renders WRITEUP.md, type-checks, builds to dist/
 | `src/core/geom.ts` | Polygon maths on an integer grid (Clipper2) |
 | `src/core/analyse.ts` | Allowed space, designs and the checklist for one plot |
 | `src/core/*.test.ts` | Worked example, edge cases and a randomised test |
-| `src/app/` | Map, 3D scene and side panel |
+| `src/app/` | Map, 3D scene, guided steps and workspace panels |
+| `DESIGN.md` | The design language: colours, type, spacing, icons, components |
+| `src/index.css`, `src/app/theme.ts` | The two places that mirror the design tokens |
 | `scripts/bake-site.mjs` | Downloads OpenStreetMap surroundings per ย.9 block into `public/data/site/` |
 | `data/zones/` | ย.9 block outlines with the checks run on them |
 

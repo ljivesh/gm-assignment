@@ -34,6 +34,8 @@ type Props = {
   focusKey: number;
   /** Vehicles and people moving on the streets. */
   streetLife: boolean;
+  /** True while the view is hidden: nothing is drawn. */
+  paused?: boolean;
 };
 
 const RADIUS = 560;
@@ -122,7 +124,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} {...back(3)} /></mesh>
       <mesh geometry={marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={elevated} castShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
-      <mesh geometry={buildings.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={facade("neighbour")} roughness={0.95} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={buildings.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={facade("neighbour")} roughness={0.95} side={THREE.DoubleSide} dispose={null} /></mesh>
       <mesh geometry={buildings.roofs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={THREE.DoubleSide} /></mesh>
     </>
   );
@@ -236,7 +238,7 @@ function Trees({ points }: { points: Pt[] }) {
   if (models) return (
     <>
       {models.map((m, k) => cast[k].length > 0 && (
-        <instancedMesh key={`${TREE_MODELS_UNIQUE[k]}${cast[k].length}`} ref={(el) => { grove.current[k] = el; }} args={[m.geometry, m.material, cast[k].length]} castShadow />
+        <instancedMesh key={`${TREE_MODELS_UNIQUE[k]}${cast[k].length}`} ref={(el) => { grove.current[k] = el; }} args={[m.geometry, m.material, cast[k].length]} castShadow dispose={null} />
       ))}
     </>
   );
@@ -507,7 +509,7 @@ export default function Scene(props: Props) {
     widest = e.width; door = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   });
   return (
-    <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
+    <Canvas flat shadows frameloop={props.paused ? "never" : "always"} dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
       <Daylight x={c.x} z={-c.y} />
       {plot.length >= 3 && <SunPath x={c.x} z={-c.y} reach={Math.max(140, (design?.height ?? 30) * 1.6, ...plot.map((p) => Math.hypot(p.x - c.x, p.y - c.y) * 3))} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c.x, 0, -c.y]} receiveShadow>

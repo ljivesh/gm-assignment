@@ -141,6 +141,10 @@ export default function App() {
   const roadOk = edges.some((e) => e.road);
   const reach = !plotOk ? 0 : !roadOk ? 1 : 3;
   const results = step === "results";
+  // Once the 3D view has been shown it stays mounted, hidden and paused, when the visitor steps back to an earlier
+  // step. Tearing it down and rebuilding it lost wall textures and labels.
+  const [sceneMounted, setSceneMounted] = useState(false);
+  if (results && !sceneMounted) setSceneMounted(true);
   const notice = !results ? null
     : !plotOk ? { text: plotProblem ?? "There is no plot yet. Draw one on the map.", action: "Go to the plot step", to: "plot" as Step }
     : !roadOk ? { text: "No edge of the plot is marked as facing a public road. Setbacks and height are measured from it.", action: "Go to the road step", to: "road" as Step }
@@ -191,13 +195,13 @@ export default function App() {
             {!mapLarge && swap("Make the map large to edit the plot")}
           </div>
 
-          {results && (
-            <div className={mainView === "3d" ? FULL : INSET}>
+          {sceneMounted && (
+            <div className={cn(mainView === "3d" ? FULL : INSET, !results && "hidden")}>
               <Scene
                 site={siteHere} plot={status === "empty" || drawing ? [] : plot} edges={edges} envelope={envelope} design={design}
-                showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey} streetLife={streetLife}
+                showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey} streetLife={streetLife} paused={!results}
               />
-              {mainView === "map" && swap("Make the 3D view large")}
+              {results && mainView === "map" && swap("Make the 3D view large")}
             </div>
           )}
 

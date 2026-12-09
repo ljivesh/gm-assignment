@@ -74,6 +74,10 @@ export function facade(kind: FacadeKind, use: UseType = "condo"): THREE.Texture 
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  // These tiles are cached for the life of the page, but the 3D view is torn down and rebuilt as the visitor moves
+  // between steps, and tearing it down disposes every texture it used. Mark the tile as changed whenever that
+  // happens, so the next view uploads it again instead of drawing black walls.
+  t.addEventListener("dispose", () => { t!.needsUpdate = true; });
   cache.set(key, t);
   return t;
 }

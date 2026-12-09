@@ -153,7 +153,7 @@ export default function StreetLife({ site, plot, moving }: { site: Site; plot: R
         </>
       )}
       {moving && models && models.map((m, k) => cast.counts[k] > 0 && (
-        <instancedMesh key={`${MODELS[k]}${cast.counts[k]}`} ref={(el) => { fleet.current[k] = el; }} args={[m.geometry, m.material, cast.counts[k]]} castShadow frustumCulled={false} />
+        <instancedMesh key={`${MODELS[k]}${cast.counts[k]}`} ref={(el) => { fleet.current[k] = el; }} args={[m.geometry, m.material, cast.counts[k]]} castShadow frustumCulled={false} dispose={null} />
       ))}
       {moving && nW > 0 && (
         <instancedMesh key={`w${nW}`} ref={people} args={[undefined, undefined, nW]} castShadow frustumCulled={false}>

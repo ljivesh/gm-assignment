@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greenShare, type Site, type SiteGreen } from "./site";
+import { greenShare, roadsThrough, type Site, type SiteGreen } from "./site";
 import type { Ring } from "../core/geom";
 
 const square = (x: number, y: number, s: number): Ring => [{ x, y }, { x: x + s, y }, { x: x + s, y: y + s }, { x, y: y + s }];
@@ -35,5 +35,24 @@ describe("green space near the plot", () => {
   });
   it("ignores green beyond the radius", () => {
     expect(greenShare(plot, site([g(square(700, 700, 100))]))!.area).toBe(0);
+  });
+});
+
+describe("roads through a plot", () => {
+  const square = [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 60 }, { x: 0, y: 60 }];
+  const road = (line: { x: number; y: number }[], kind = "residential", elevated = false) => ({ line, w: 6, est: true, kind, name: "Soi Test", elevated });
+  const withRoads = (...roads: ReturnType<typeof road>[]): Site => ({ ...site(null), roads });
+  it("names a road that crosses the inside", () => {
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: 30 }, { x: 100, y: 30 }])))).toEqual(["Soi Test"]);
+  });
+  it("ignores a road along an edge, one outside, a service lane and a flyover", () => {
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: -3 }, { x: 100, y: -3 }])))).toEqual([]);
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: 1 }, { x: 100, y: 1 }])))).toEqual([]);
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: 90 }, { x: 100, y: 90 }])))).toEqual([]);
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: 30 }, { x: 100, y: 30 }], "service")))).toEqual([]);
+    expect(roadsThrough(square, withRoads(road([{ x: -40, y: 30 }, { x: 100, y: 30 }], "residential", true)))).toEqual([]);
+  });
+  it("ignores a road that only clips a corner", () => {
+    expect(roadsThrough(square, withRoads(road([{ x: -5, y: 6 }, { x: 6, y: -5 }])))).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ type Props = {
   blockName: string | null;
   hasSite: boolean;
   edges: PanelEdge[];
+  through: string[];
   station: { name: string; dist: number } | null;
   nearStation: boolean;
   /** Share of the ground within 500 m mapped as green, or null without data. */
@@ -94,6 +95,13 @@ export default function LeftPanel(p: Props) {
           {editing ? <><ChevronUp className="size-3.5" aria-hidden />Done</> : <><Pencil className="size-3.5" aria-hidden />Edit</>}
         </button>
       }>
+        {!editing && (p.through.length > 0 || roads.some((e) => e.unmapped)) && (
+          <p className="mb-2 type-caption text-brand-ink">
+            {p.through.length > 0 ? `A mapped road (${p.through.join(", ")}) runs through this plot. ` : ""}
+            {roads.some((e) => e.unmapped) ? "A road edge was marked where no public road is mapped. " : ""}
+            <TextButton onClick={() => setEditing(true)}>Check the inputs</TextButton>
+          </p>
+        )}
         {!editing && (
           <dl className="num space-y-1">
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Plot</dt><dd className="truncate text-right">{r ? `${n0(r.plotArea)} m²` : "–"}{p.blockName ? ` · block ${p.blockName}` : " · outside zone ย.9"}</dd></div>
@@ -118,7 +126,7 @@ export default function LeftPanel(p: Props) {
                 {p.blockName ? `Block ${p.blockName}` : "Outside zone ย.9"}{p.blockName && !p.hasSite ? " · surroundings loading or not available" : ""} · <TextButton onClick={() => p.onStep("plot")}>redraw the plot</TextButton>
               </p>
             </div>
-            <RoadInputs edges={p.edges} station={p.station} nearStation={p.nearStation} stationManual={p.stationManual} onWidth={p.onWidth} onResetEdge={p.onResetEdge} onStation={p.onStation} />
+            <RoadInputs through={p.through} edges={p.edges} station={p.station} nearStation={p.nearStation} stationManual={p.stationManual} onWidth={p.onWidth} onResetEdge={p.onResetEdge} onStation={p.onStation} />
             <FloorHeight floorHeight={p.floorHeight} onFloorHeight={p.onFloorHeight} />
           </div>
         )}

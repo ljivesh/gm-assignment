@@ -166,6 +166,9 @@ export default function MapView(props: Props) {
     const drop = () => {
       if (dragging === null) return;
       dragging = null; pending = null;
+      // The click that ends a drag is swallowed below. When the map does not send one (a long drag), forget the drag
+      // on the next tick, or the visitor's next real click would be swallowed instead.
+      setTimeout(() => { moved = false; }, 0);
       map.dragPan.enable();
       map.getCanvas().style.cursor = "";
     };

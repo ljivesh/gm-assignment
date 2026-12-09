@@ -16,6 +16,7 @@ type Props = {
   /** Why the plot cannot be used yet, if it cannot. */
   plotProblem: string | null;
   edges: PanelEdge[];
+  through: string[];
   station: { name: string; dist: number } | null;
   nearStation: boolean;
   stationManual: boolean;
@@ -57,6 +58,9 @@ export default function StepFlow(p: Props) {
           </div>
         )}
         {!p.drawing && p.plotProblem && <Notice>{p.plotProblem}</Notice>}
+        {!p.drawing && !p.plotProblem && p.through.length > 0 && (
+          <Notice>A mapped road ({p.through.join(", ")}) runs through this plot. If it is a public road, the land is two plots, and each is assessed on its own.</Notice>
+        )}
         <div className="flex gap-2">
           <Button variant={p.hasPlot && !p.drawing ? "outline" : "default"} size="sm" onClick={p.onDraw}>
             <PenLine />{p.drawing ? "Cancel drawing" : p.hasPlot ? "Draw again" : "Start drawing"}
@@ -72,7 +76,7 @@ export default function StepFlow(p: Props) {
         <p className="text-muted-foreground">
           Setbacks and height are measured from the public road. Road edges are orange: click any edge on the map to mark or unmark it, and correct the width if you know the right-of-way.
         </p>
-        <RoadInputs edges={p.edges} station={p.station} nearStation={p.nearStation} stationManual={p.stationManual} onWidth={p.onWidth} onResetEdge={p.onResetEdge} onStation={p.onStation} />
+        <RoadInputs through={p.through} edges={p.edges} station={p.station} nearStation={p.nearStation} stationManual={p.stationManual} onWidth={p.onWidth} onResetEdge={p.onResetEdge} onStation={p.onStation} />
       </>
     );
   } else {

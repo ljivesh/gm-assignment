@@ -19,7 +19,7 @@ import StepFlow from "./app/StepFlow";
 import SunBar from "./app/SunBar";
 import { THEME } from "./app/theme";
 import TopBar, { type Step } from "./app/TopBar";
-import { greenShare, loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
+import { greenShare, loadSite, loadZones, locate, nearestStation, roadForEdge, roadsThrough, type Site, type ZoneBlock } from "./app/site";
 import { PROFILES } from "./core/programme";
 import { decode, encode, EXAMPLE, type Study } from "./app/state";
 
@@ -79,13 +79,17 @@ export default function App() {
       const b = plot[(i + 1) % plot.length];
       const match = siteHere ? roadForEdge(a, b, siteHere, inside) : null;
       const choice = study.choices[i] ?? null;
-      if (choice) return { index: i, road: choice.road, width: choice.width, name: match?.name ?? (choice.road ? "Road" : ""), estimated: false, auto: false };
+      if (choice) {
+        const unmapped = choice.road && !match && !!siteHere;
+        return { index: i, road: choice.road, width: choice.width, name: match?.name ?? (choice.road ? (unmapped ? "Road (not on the map)" : "Road") : ""), estimated: false, auto: false, mapWidth: match?.width ?? null, unmapped };
+      }
       return match
         ? { index: i, road: true, width: match.width, name: match.name, estimated: match.estimated, auto: true }
         : { index: i, road: false, width: 0, name: "", estimated: false, auto: true };
     });
   }, [plot, siteHere, study.choices]);
 
+  const through = useMemo(() => roadsThrough(plot, siteHere), [plot, siteHere]);
   const station = useMemo(() => (plot.length >= 3 ? nearestStation(plot, siteHere) : null), [plot, siteHere]);
   const green = useMemo(() => greenShare(plot, siteHere)?.share ?? null, [plot, siteHere]);
   const nearStation = study.station ?? (station ? station.dist <= STATION_RADIUS : false);
@@ -157,7 +161,7 @@ export default function App() {
   };
   const loadExample = () => { setDrawing(false); setStudy(EXAMPLE); setDesignId(null); setStep("results"); setMainView("3d"); setFocusKey((k) => k + 1); };
   const inputs = {
-    edges, station, nearStation, stationManual: study.station !== null, use: study.use, floorHeight: study.floorHeight,
+    through, edges, station, nearStation, stationManual: study.station !== null, use: study.use, floorHeight: study.floorHeight,
     // A new type brings its usual floor height, unless the height was typed in by hand.
     onUse: (use: UseType) => setStudy((s) => ({ ...s, use, floorHeight: s.floorHeight === PROFILES[s.use].floorHeight ? PROFILES[use].floorHeight : s.floorHeight })),
     onFloorHeight: (floorHeight: number) => setStudy((s) => ({ ...s, floorHeight })),

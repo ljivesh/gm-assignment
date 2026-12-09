@@ -147,6 +147,36 @@ export function roadForEdge(a: Pt, b: Pt, site: Site, inside: Pt): RoadMatch | n
   return best;
 }
 
+/**
+ * Mapped public roads that run through the inside of the plot, by name. A road along an edge does not count: only
+ * stretches of at least 8 m that lie inside the plot and clear of its boundary by more than half the road's width.
+ */
+export function roadsThrough(plot: Ring, site: Site | null): string[] {
+  if (!site || plot.length < 3) return [];
+  const xs = plot.map((p) => p.x), ys = plot.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const names: string[] = [];
+  for (const r of site.roads) {
+    if (r.elevated || r.kind === "service") continue;
+    let inside = 0;
+    for (let i = 0; i < r.line.length - 1 && inside < 8; i++) {
+      const p = r.line[i], q = r.line[i + 1];
+      if (Math.max(p.x, q.x) < x0 || Math.min(p.x, q.x) > x1 || Math.max(p.y, q.y) < y0 || Math.min(p.y, q.y) > y1) continue;
+      const len = Math.hypot(q.x - p.x, q.y - p.y), steps = Math.max(1, Math.ceil(len / 2));
+      for (let k = 0; k <= steps; k++) {
+        const s = { x: p.x + ((q.x - p.x) * k) / steps, y: p.y + ((q.y - p.y) * k) / steps };
+        if (!pointInRing(s, plot)) continue;
+        let edge = Infinity;
+        for (let e = 0; e < plot.length; e++) edge = Math.min(edge, distPtSeg(s, plot[e], plot[(e + 1) % plot.length]));
+        if (edge > r.w / 2 + 2) inside += len / steps;
+      }
+    }
+    const name = r.name || labelFor(r.kind);
+    if (inside >= 8 && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
 const labelFor = (kind: string) => (kind === "service" ? "Service lane" : kind === "residential" ? "Soi (unnamed)" : "Road (unnamed)");
 
 /** Nearest rail station to the plot outline, and its distance in metres. */

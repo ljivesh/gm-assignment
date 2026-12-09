@@ -6,7 +6,13 @@ import { THEME } from "./theme";
 import NumberField from "./NumberField";
 import { Notice, TextButton } from "./ui";
 
-export type PanelEdge = { index: number; road: boolean; width: number; name: string; estimated: boolean; auto: boolean };
+export type PanelEdge = {
+  index: number; road: boolean; width: number; name: string; estimated: boolean; auto: boolean;
+  /** Width of the mapped road along this edge, if there is one. */
+  mapWidth?: number | null;
+  /** Marked as a road by hand where no public road is mapped alongside. */
+  unmapped?: boolean;
+};
 export type Show = { setbacks: boolean; height: boolean; envelope: boolean; design: boolean };
 
 const n0 = (v: number) => Math.round(v).toLocaleString("en-US");
@@ -19,6 +25,8 @@ export function RoadInputs(p: {
   onWidth: (edge: number, w: number) => void;
   onResetEdge: (edge: number) => void;
   onStation: (v: boolean | null) => void;
+  /** Names of mapped roads that cross the inside of the plot. */
+  through?: string[];
 }) {
   const roads = p.edges.filter((e) => e.road);
   return (
@@ -27,7 +35,8 @@ export function RoadInputs(p: {
         <Notice>No road is marked. Click the edge of the plot that faces a public road.</Notice>
       )}
       {roads.map((e) => (
-        <div key={e.index} className="flex items-center justify-between gap-3 rounded-md border border-l-[3px] border-l-brand bg-card py-2 pl-3 pr-2">
+        <div key={e.index} className="rounded-md border border-l-[3px] border-l-brand bg-card py-2 pl-3 pr-2">
+          <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="truncate font-medium" title={e.name || "Road"}>{e.name || "Road"}</div>
             <div className="type-caption text-muted-foreground">
@@ -36,8 +45,16 @@ export function RoadInputs(p: {
             </div>
           </div>
           <NumberField label={`Width of ${e.name || "road"}`} value={e.width} min={2} max={100} step={0.5} onCommit={(w) => p.onWidth(e.index, w)} />
+          </div>
+          {e.unmapped && <p className="mt-1.5 type-caption text-brand-ink">No public road is mapped along this edge. Check it, and the width: every setback and height limit is measured from it.</p>}
+          {!e.auto && !e.unmapped && e.mapWidth != null && (e.width < e.mapWidth / 2 || e.width > e.mapWidth * 2) && (
+            <p className="mt-1.5 type-caption text-muted-foreground">The map suggests about {e.mapWidth} m for this road.</p>
+          )}
         </div>
       ))}
+      {(p.through?.length ?? 0) > 0 && (
+        <Notice>A mapped road ({p.through!.join(", ")}) runs through this plot. If it is a public road, the land is two plots, and each is assessed on its own.</Notice>
+      )}
       <label className="flex cursor-pointer items-start gap-2 pt-1">
         <Checkbox className="mt-px" checked={p.nearStation} onCheckedChange={(v) => p.onStation(v === true)} />
         <span>

@@ -269,6 +269,7 @@ export default function App() {
                     <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-water" />Water</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-parking" />Car park, as mapped</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-market" />Marketplace, as mapped</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-works" />Construction or cleared site, as mapped</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-ground" />Bare ground: nothing mapped here. Not necessarily vacant</div>
                     <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-scene-sun" />Sun dial: where the sunlight comes from, hour by hour</div>

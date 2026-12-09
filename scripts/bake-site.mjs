@@ -1,6 +1,6 @@
 // Bakes the real surroundings of each ย.9 block into static files, so the app never depends on a live map server.
 // Source: OpenStreetMap via the Overpass API. Usage: node scripts/bake-site.mjs [blockIndex ...]
-// With --paved it fetches only mapped car parks and marketplaces, and adds them the same way.
+// With --paved it fetches only mapped car parks, marketplaces, construction or cleared sites, and orchards, and adds them the same way.
 // With --street it fetches only traffic signals and pedestrian crossings, and adds them the same way.
 // With --green it fetches only parks, gardens, grass, water, pitches and trees, and adds them to the files already baked.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -73,12 +73,12 @@ const pavedMode = process.argv.includes("--paved");
 async function bakePaved(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
   if (!existsSync(file)) return console.error(id, "has no baked file; run the full bake first");
   const site = JSON.parse(readFileSync(file, "utf8"));
-  if (!only.length && site.paved) return;
+  if (!only.length && site.pavedV === 2) return;
   const dLat = MARGIN_M / 110574, dLon = MARGIN_M / (111320 * cos0);
   const bb = `${lat0 - dLat},${lon0 - dLon},${lat1 + dLat},${lon1 + dLon}`;
   await new Promise((r) => setTimeout(r, 4000));
   let els;
-  try { els = await overpass(`[out:json][timeout:90];(way["amenity"~"^(parking|marketplace)$"](${bb});relation["amenity"~"^(parking|marketplace)$"](${bb}););out tags geom;`); } catch (e) { return console.error(id, "paved failed:", String(e).slice(0, 80)); }
+  try { els = await overpass(`[out:json][timeout:90];(way["amenity"~"^(parking|marketplace)$"](${bb});relation["amenity"~"^(parking|marketplace)$"](${bb});way["landuse"~"^(construction|brownfield|orchard)$"](${bb});relation["landuse"~"^(construction|brownfield|orchard)$"](${bb}););out tags geom;`); } catch (e) { return console.error(id, "paved failed:", String(e).slice(0, 80)); }
   const q = (v) => Math.round(v * 10);
   const paved = [];
   for (const e of els) {
@@ -92,11 +92,11 @@ async function bakePaved(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
       let a = 0;
       for (let k = 0; k < pts.length - 1; k++) a += pts[k][0] * pts[k + 1][1] - pts[k + 1][0] * pts[k][1];
       if (Math.abs(a) / 2 < 20) continue;
-      paved.push({ p: pts.slice(0, -1).flatMap(([x, y]) => [q(x), q(y)]), k: t.amenity === "marketplace" ? 1 : 0 });
+      paved.push({ p: pts.slice(0, -1).flatMap(([x, y]) => [q(x), q(y)]), k: t.amenity === "marketplace" ? 1 : t.amenity === "parking" ? 0 : t.landuse === "orchard" ? 3 : 2 });
     }
   }
-  writeFileSync(file, JSON.stringify({ ...site, paved }));
-  console.log(id, "car parks", paved.filter((p) => p.k === 0).length, "markets", paved.filter((p) => p.k === 1).length);
+  writeFileSync(file, JSON.stringify({ ...site, paved, pavedV: 2 }));
+  console.log(id, "car parks", paved.filter((p) => p.k === 0).length, "markets", paved.filter((p) => p.k === 1).length, "works", paved.filter((p) => p.k === 2).length, "orchards", paved.filter((p) => p.k === 3).length);
 }
 
 async function bakeStreet(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {

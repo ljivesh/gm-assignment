@@ -46,6 +46,7 @@
   --scene-parking: #d2d3d4;
   --scene-ground: #eceae5;
   --scene-market: #e8dcc6;
+  --scene-works: #d6c7ae;
 }
 
 @theme inline {
@@ -81,6 +82,7 @@
   --color-scene-parking: var(--scene-parking);
   --color-scene-ground: var(--scene-ground);
   --color-scene-market: var(--scene-market);
+  --color-scene-works: var(--scene-works);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;

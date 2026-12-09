@@ -13,8 +13,8 @@ export type Site = {
   green: SiteGreen[] | null; trees: Pt[];
   /** Mapped traffic signals and pedestrian crossings. */
   signals: Pt[]; crossings: Pt[];
-  /** Mapped open-air car parks and marketplaces. */
-  paved: { ring: Ring; kind: "parking" | "market" }[];
+  /** Mapped open-air car parks, marketplaces, and construction or cleared sites. */
+  paved: { ring: Ring; kind: "parking" | "market" | "works" }[];
 };
 
 type IndexEntry = { id: string; subzone: string; origin: LngLat };
@@ -91,11 +91,12 @@ function decode(raw: RawSite): Site {
     }),
     roads: raw.roads.map((r) => ({ line: pts(r.p), w: r.w, est: !!r.e, kind: r.k, name: r.n, elevated: !!r.b })),
     stations: raw.stations.map((s) => ({ x: s.x, y: s.y, name: s.n })),
-    green: raw.green ? raw.green.map((g) => ({ ring: pts(g.p), kind: GREEN_KINDS[g.k] ?? "green", wooded: g.k === 3 })) : null,
+    // Orchards arrive with the paved bake (kind 3) but are green ground with trees.
+    green: raw.green ? [...raw.green.map((g) => ({ ring: pts(g.p), kind: GREEN_KINDS[g.k] ?? "green", wooded: g.k === 3 })), ...(raw.paved ?? []).filter((g) => g.k === 3).map((g) => ({ ring: pts(g.p), kind: "green" as const, wooded: true }))] : null,
     trees: pts(raw.trees ?? []),
     signals: pts(raw.signals ?? []),
     crossings: pts(raw.crossings ?? []),
-    paved: (raw.paved ?? []).map((g) => ({ ring: pts(g.p), kind: g.k === 1 ? "market" : "parking" })),
+    paved: (raw.paved ?? []).filter((g) => g.k !== 3).map((g) => ({ ring: pts(g.p), kind: g.k === 2 ? "works" as const : g.k === 1 ? "market" as const : "parking" as const })),
   };
 }
 

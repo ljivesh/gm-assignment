@@ -52,6 +52,8 @@ export const THEME = {
     pavement: "#dcdad4",
     parking: "#d2d3d4",
     market: "#e8dcc6",
+    /** Construction and cleared sites: bare earth. */
+    works: "#d6c7ae",
     /** Street life. Until the vehicle models load, boxes in these muted paints stand in; the pink and the yellow-green are Bangkok taxis. */
     vehicles: ["#f4f4f1", "#cfd2d6", "#8d9299", "#4b4f55", "#e795ad", "#d9c64f", "#7d8fa6"],
     trucks: ["#e9e7e1", "#5a86c4"],

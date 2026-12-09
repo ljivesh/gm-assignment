@@ -79,9 +79,10 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   const ground = useDisposable(() => roadsGeometry(near.ground, 0.04), [near]);
   // A pavement each side of every public road: the carriageway widened by a footpath's width, laid just under it.
   const pavement = useDisposable(() => roadsGeometry(near.ground.filter((r) => r.kind !== "service").map((r) => ({ ...r, w: r.w + 2 * PAVEMENT })), 0.034), [near]);
-  const lot = (kind: "parking" | "market") => flatShape(unionShapes(near.paved.filter((g) => g.kind === kind).map((g) => orient(g.ring))), 0.026);
+  const lot = (kind: "parking" | "market" | "works") => flatShape(unionShapes(near.paved.filter((g) => g.kind === kind).map((g) => orient(g.ring))), 0.026);
   const parking = useDisposable(() => lot("parking"), [near]);
   const market = useDisposable(() => lot("market"), [near]);
+  const works = useDisposable(() => lot("works"), [near]);
   const elevated = useDisposable(() => roadsGeometry(near.elevated, 11), [near]);
   const marks = useDisposable(() => {
     const cx = cellX * 120, cy = cellY * 120;
@@ -105,6 +106,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} {...back(6)} /></mesh>}
       {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} {...back(5)} /></mesh>}
       {parking && <mesh geometry={parking} receiveShadow><meshStandardMaterial color={C.parking} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
+      {works && <mesh geometry={works} receiveShadow><meshStandardMaterial color={C.works} roughness={1} side={THREE.DoubleSide} {...back(6)} /></mesh>}
       {market && <mesh geometry={market} receiveShadow><meshStandardMaterial color={C.market} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
       <mesh geometry={pavement} receiveShadow><meshStandardMaterial color={C.pavement} roughness={1} side={THREE.DoubleSide} {...back(4)} /></mesh>
       <Trees points={trees} />

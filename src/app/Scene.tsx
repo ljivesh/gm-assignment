@@ -283,43 +283,57 @@ const sunDir = (day: number, hour: number) => {
   return { altitude, v: new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)) };
 };
 
+const SKY = 2000; // how far off the sun and its path are drawn: out at the sky, well beyond the fog
+
 /**
- * The sun made visible: a disc far off in the sky, and close to the plot its path for the chosen day (a dot on each
- * hour), the sun's place on it now, and a ray from there to the plot, so it is plain which faces the light reaches.
+ * The sun made visible, two ways. In the sky: the sun and its path for the chosen day, far off, for a low view.
+ * On the ground: a dial round the plot with a mark for each hour's bearing and an arrow showing where the
+ * sunlight comes from now, for the view from above.
  */
 function SunPath({ x, z, reach }: { x: number; z: number; reach: number }) {
   const { day, hour } = useSun();
   const now = sunDir(day, hour);
-  const path = useMemo(() => {
-    const pts: [number, number, number][] = [], hours: { at: [number, number, number]; label: string }[] = [];
+  const marks = useMemo(() => {
+    const sky: [number, number, number][] = [], hours: { sky: [number, number, number]; ground: [number, number, number]; h: number }[] = [];
     for (let h = 5.5; h <= 19; h += 0.125) {
       const s = sunDir(day, h);
       if (s.altitude < 0) continue;
-      const at: [number, number, number] = [x + s.v.x * reach, s.v.y * reach, z + s.v.z * reach];
-      pts.push(at);
-      if (Number.isInteger(h)) hours.push({ at, label: String(h) });
+      const at: [number, number, number] = [x + s.v.x * SKY, s.v.y * SKY, z + s.v.z * SKY];
+      sky.push(at);
+      const flat = Math.hypot(s.v.x, s.v.z) || 1;
+      if (Number.isInteger(h)) hours.push({ sky: at, ground: [x + (s.v.x / flat) * reach, 0.4, z + (s.v.z / flat) * reach], h });
     }
-    return { pts, hours };
+    const ring: [number, number, number][] = Array.from({ length: 73 }, (_, k) => [x + Math.cos((k / 72) * 2 * Math.PI) * reach, 0.4, z + Math.sin((k / 72) * 2 * Math.PI) * reach]);
+    return { sky, hours, ring };
   }, [day, x, z, reach]);
-  if (path.pts.length < 2) return null;
+  if (marks.sky.length < 2) return null;
   const up = now.altitude > 0;
-  const near: [number, number, number] = [x + now.v.x * reach, now.v.y * reach, z + now.v.z * reach];
+  const flat = Math.hypot(now.v.x, now.v.z) || 1, fx = now.v.x / flat, fz = now.v.z / flat;
+  const far: [number, number, number] = [x + now.v.x * SKY, now.v.y * SKY, z + now.v.z * SKY];
+  const overlay = { transparent: true, depthTest: false, fog: false } as const;
   return (
     <>
-      <Line points={path.pts} color={C.sun} lineWidth={1.5} dashed dashSize={reach * 0.02} gapSize={reach * 0.015} transparent opacity={0.8} fog={false} />
-      {path.hours.map((h) => (
-        <group key={h.label} position={h.at}>
-          <mesh><sphereGeometry args={[reach * 0.008, 10, 8]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
-          {Number(h.label) % 2 === 0 && <Html center zIndexRange={[4, 0]} className="tag tag-hour">{h.label}:00</Html>}
+      <Line points={marks.sky} color={C.sun} lineWidth={1.5} dashed dashSize={30} gapSize={22} transparent opacity={0.8} fog={false} />
+      {marks.hours.map((m) => (
+        <group key={m.h}>
+          <mesh position={m.sky}><sphereGeometry args={[11, 10, 8]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
+          {m.h % 2 === 0 && <Html position={m.sky} center zIndexRange={[4, 0]} className="tag tag-hour">{m.h}:00</Html>}
+          <mesh position={m.ground} renderOrder={5}><sphereGeometry args={[reach * 0.008, 10, 8]} /><meshBasicMaterial color={C.sun} {...overlay} opacity={0.9} /></mesh>
+          {m.h % 2 === 0 && <Html position={m.ground} center zIndexRange={[4, 0]} className="tag tag-hour">{m.h}:00</Html>}
         </group>
       ))}
+      <Line points={marks.ring} color={C.sun} lineWidth={1} opacity={0.45} renderOrder={5} {...overlay} />
       {up && (
         <>
-          <Line points={[near, [x, 0.5, z]]} color={C.sun} lineWidth={1.5} transparent opacity={0.6} fog={false} />
-          <mesh position={near}><sphereGeometry args={[reach * 0.028, 20, 14]} /><meshBasicMaterial color={C.sun} fog={false} /></mesh>
-          <mesh position={near}><sphereGeometry args={[reach * 0.05, 20, 14]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.22} depthWrite={false} /></mesh>
-          <mesh position={[x + now.v.x * 2000, now.v.y * 2000, z + now.v.z * 2000]}><sphereGeometry args={[55, 24, 16]} /><meshBasicMaterial color="#fff3d6" fog={false} /></mesh>
-          <mesh position={[x + now.v.x * 2000, now.v.y * 2000, z + now.v.z * 2000]}><sphereGeometry args={[130, 24, 16]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.25} depthWrite={false} /></mesh>
+          <mesh position={far}><sphereGeometry args={[60, 24, 16]} /><meshBasicMaterial color="#fff3d6" fog={false} /></mesh>
+          <mesh position={far}><sphereGeometry args={[150, 24, 16]} /><meshBasicMaterial color={C.sun} fog={false} transparent opacity={0.28} depthWrite={false} /></mesh>
+          {/* Sunlight travels from the dial's rim towards the plot. */}
+          <Line points={[[x + fx * reach, 0.4, z + fz * reach], [x + fx * reach * 0.55, 0.4, z + fz * reach * 0.55]]} color={C.sun} lineWidth={3} opacity={0.95} renderOrder={6} {...overlay} />
+          <mesh position={[x + fx * reach * 0.52, 0.4, z + fz * reach * 0.52]} rotation={[Math.PI / 2, 0, Math.atan2(fx, -fz)]} renderOrder={6}>
+            <coneGeometry args={[reach * 0.035, reach * 0.09, 3]} />
+            <meshBasicMaterial color={C.sun} {...overlay} />
+          </mesh>
+          <Html position={[x + fx * reach * 1.08, 0.4, z + fz * reach * 1.08]} center zIndexRange={[4, 0]} className="tag tag-height">Sun · {Math.round(now.altitude)}° up</Html>
         </>
       )}
     </>

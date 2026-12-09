@@ -209,7 +209,7 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
 | Surroundings | base map | `scene.building` with `scene.building-window` windows; `scene.building-estimated` where the height is a guess; `scene.marking` road centre lines |
-| Sun | | `scene.sun`: a disc in the sky, a dashed path for the chosen day with a dot on each hour, and a ray from the sun to the plot |
+| Sun | | `scene.sun`: far off in the sky, the sun and a dashed path for the chosen day with a dot on each hour; on the ground, a dial round the plot with the same hours and an arrow showing where the sunlight comes from |
 | Sky and light | | `scene.sky-top` overhead fading to `scene.sky` at the horizon; towards sunrise and sunset these shift to `scene.sky-top-dawn` and `scene.sky-dawn`, and sunlight to `scene.sun-low` |
 
 `scene.use-condo` is a lighter tint of `brand`, so a condo still reads as orange once it is lit and shaded.

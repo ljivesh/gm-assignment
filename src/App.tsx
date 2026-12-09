@@ -293,7 +293,7 @@ export default function App() {
           {zonesError && <div className="absolute inset-x-3 bottom-10 z-20 rounded-md bg-destructive px-3 py-2 font-medium text-white">Zone data failed to load. Reload the page.</div>}
         </main>
 
-        {results && <Inspector result={result} design={design} notice={notice} onFix={() => notice && goTo(notice.to)} />}
+        {results && <Inspector result={result} design={design} onDesign={setDesignId} notice={notice} onFix={() => notice && goTo(notice.to)} />}
       </div>
     </div>
   );

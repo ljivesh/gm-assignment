@@ -27,8 +27,9 @@ const ICON = {
   unchecked: <CircleHelp className="size-4 text-muted-foreground" aria-label="Not checked" />,
 };
 
-export default function Inspector({ result, design, notice, onFix }: {
+export default function Inspector({ result, design, notice, onFix, onDesign }: {
   result: Result | null; design: Design | null;
+  onDesign: (id: string) => void;
   /** Shown when there is nothing to inspect: what is wrong and where to fix it. */
   notice: { text: string; action: string } | null;
   onFix: () => void;
@@ -72,7 +73,8 @@ export default function Inspector({ result, design, notice, onFix }: {
           <div className="border-b px-4 py-2">
             <TabsList className="w-full">
               {design && <TabsTrigger value="checks">Checklist</TabsTrigger>}
-              {design && <TabsTrigger value="floors">Areas and yield</TabsTrigger>}
+              {design && <TabsTrigger value="floors">Areas</TabsTrigger>}
+              {design && result.designs.length > 1 && <TabsTrigger value="compare">Compare</TabsTrigger>}
               <TabsTrigger value="rules">Rules</TabsTrigger>
             </TabsList>
           </div>
@@ -136,6 +138,12 @@ export default function Inspector({ result, design, notice, onFix }: {
             </TabsContent>
           )}
 
+          {design && result.designs.length > 1 && (
+            <TabsContent value="compare" className="min-h-0 flex-1 overflow-auto px-2 py-3">
+              <Compare result={result} current={design.id} onDesign={onDesign} />
+            </TabsContent>
+          )}
+
           <TabsContent value="rules" className="min-h-0 flex-1 overflow-y-auto">
             <dl className="divide-y">
               {result.rules.map((r) => (
@@ -159,5 +167,55 @@ export default function Inspector({ result, design, notice, onFix }: {
         </Tabs>
       )}
     </aside>
+  );
+}
+
+/** The designs side by side: the same figures the cards and checklists show, one column each. */
+function Compare({ result, current, onDesign }: { result: Result; current: string; onDesign: (id: string) => void }) {
+  const ds = result.designs;
+  const checked = (d: Design) => d.checks.filter((c) => c.status === "pass" || c.status === "fail");
+  const rows: { label: string; unit?: string; cell: (d: Design) => string; best?: (d: Design) => number }[] = [
+    { label: "Floor area", unit: "m²", cell: (d) => n0(d.gfa), best: (d) => d.gfa },
+    { label: "Of allowed", cell: (d) => `${Math.round((d.gfa / result.maxFloorArea) * 100)}%` },
+    { label: "FAR", cell: (d) => d.far.toFixed(2) },
+    { label: "Floors", cell: (d) => String(d.floors.length) },
+    { label: "Height", unit: "m", cell: (d) => n1(d.height) },
+    { label: "Open ground", cell: (d) => `${Math.round((d.openArea / result.plotArea) * 100)}%`, best: (d) => d.openArea },
+    { label: ds[0].use === "condo" ? "Units, about" : ds[0].use === "hotel" ? "Rooms, about" : "Lettable", unit: ds[0].use === "condo" || ds[0].use === "hotel" ? undefined : "m²", cell: (d) => d.headline.match(/[\d,]+/)?.[0] ?? "–" },
+    { label: "Checks", cell: (d) => `${checked(d).filter((c) => c.status === "pass").length} of ${checked(d).length}` },
+  ];
+  return (
+    <>
+      <table className="num w-full border-separate border-spacing-0 type-caption">
+        <thead>
+          <tr>
+            <th />
+            {ds.map((d) => (
+              <th key={d.id} scope="col" className={cn("rounded-t-md p-0 align-bottom font-medium", d.id === current && "bg-brand/5")}>
+                <button type="button" onClick={() => onDesign(d.id)} aria-pressed={d.id === current} className={cn("w-full px-1.5 py-2 text-right leading-tight hover:text-foreground", d.id === current ? "text-brand-ink" : "text-muted-foreground")}>
+                  {d.name}
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const top = r.best ? Math.max(...ds.map(r.best)) : null;
+            return (
+              <tr key={r.label}>
+                <th scope="row" className="border-t py-2 pl-2 pr-1 text-left font-normal text-muted-foreground">{r.label}{r.unit && <span className="block">{r.unit}</span>}</th>
+                {ds.map((d) => (
+                  <td key={d.id} className={cn("border-t px-1.5 py-2 text-right align-top", d.id === current && "bg-brand/5", top !== null && r.best!(d) === top && "font-semibold")}>
+                    {r.cell(d)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mt-3 px-2 type-caption text-muted-foreground">Bold marks the most floor area and the most open ground. Click a name to see that design. Units, rooms and lettable area are estimates.</p>
+    </>
   );
 }

@@ -53,7 +53,7 @@ export default function StepFlow(p: Props) {
         </p>
         {p.hasPlot && !p.drawing && p.plotArea !== null && (
           <div className="flex gap-6 rounded-md bg-muted px-3 py-2">
-            <Stat label="Plot area" value={`${n0(p.plotArea)} m²`} />
+            <Stat label="Plot area" value={p.plotArea > 0 ? `${n0(p.plotArea)} m²` : "–"} />
             {p.blockName && <Stat label="Zone block" value={p.blockName} />}
           </div>
         )}

@@ -7,7 +7,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 maplibregl.setWorkerUrl(workerUrl);
-import type { LngLat } from "../core/geom";
+import { selfIntersects, type LngLat } from "../core/geom";
 import { THEME } from "./theme";
 
 export type MapEdge = { road: boolean };
@@ -57,7 +57,9 @@ export default function MapView(props: Props) {
     const { corners, edges, drawing } = live.current;
     const set = (id: string, data: Data) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(data);
     const closed = corners.length >= 3 && !drawing;
-    set("plot", fc(closed ? [{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...corners, corners[0]]] } }] : []));
+    // An outline that crosses itself has no inside to fill; its edges and corners stay, so it can be fixed.
+    const crossed = closed && selfIntersects(corners.map(([x, y]) => ({ x, y })));
+    set("plot", fc(closed && !crossed ? [{ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[...corners, corners[0]]] } }] : []));
     set("edges", fc(closed ? corners.map((c, i) => ({ type: "Feature", properties: { i, road: edges[i]?.road ? 1 : 0 }, geometry: { type: "LineString", coordinates: [c, corners[(i + 1) % corners.length]] } })) : []));
     const handles: unknown[] = [];
     if (closed) {

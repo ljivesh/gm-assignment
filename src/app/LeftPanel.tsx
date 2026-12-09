@@ -104,7 +104,7 @@ export default function LeftPanel(p: Props) {
         )}
         {!editing && (
           <dl className="num space-y-1">
-            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Plot</dt><dd className="truncate text-right">{r ? `${n0(r.plotArea)} m²` : "–"}{p.blockName ? ` · block ${p.blockName}` : " · outside zone ย.9"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Plot</dt><dd className="truncate text-right">{r && r.plotArea > 0 ? `${n0(r.plotArea)} m²` : "–"}{p.blockName ? ` · block ${p.blockName}` : " · outside zone ย.9"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Road</dt><dd className="truncate text-right">{roads.length ? `${roads[0].name || "Road"}, ${roads[0].width} m${roads.length > 1 ? ` + ${roads.length - 1} more` : ""}` : "None marked"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Floors</dt><dd className="text-right">{p.floorHeight} m{p.nearStation ? " · station within 500 m" : ""}</dd></div>
             {p.green != null && (
@@ -118,7 +118,7 @@ export default function LeftPanel(p: Props) {
           <div className="space-y-4">
             <div>
               <div className="grid grid-cols-3 gap-2">
-                <Stat label="Area" value={r ? `${n0(r.plotArea)} m²` : "–"} />
+                <Stat label="Area" value={r && r.plotArea > 0 ? `${n0(r.plotArea)} m²` : "–"} />
                 <Stat label="Max floor area" value={r?.maxFloorArea ? `${n0(r.maxFloorArea)} m²` : "–"} />
                 <Stat label="Frontage" value={r?.frontage ? `${n1(r.frontage)} m` : "None"} />
               </div>

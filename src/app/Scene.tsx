@@ -6,7 +6,7 @@ import { Bloom, EffectComposer, GodRays } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Design, Slice } from "../core/analyse";
-import { centroid, inset, orient, pointInRing, shapeArea, subtract, unionShapes, type Pt, type Ring, type Shape } from "../core/geom";
+import { centroid, inset, orient, pointInRing, selfIntersects, shapeArea, subtract, unionShapes, type Pt, type Ring, type Shape } from "../core/geom";
 import { detailFor, type Part } from "./detail";
 import { grounds, scatter } from "./landscape";
 import { BAY, facade, type FacadeKind } from "./facades";
@@ -131,7 +131,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
 }
 
 function PlotMarks({ plot, edges }: { plot: Ring; edges: SceneEdge[] }) {
-  const fill = useDisposable(() => (plot.length >= 3 ? flatShape([plot], 0.07) : null), [plot]);
+  const fill = useDisposable(() => (plot.length >= 3 && !selfIntersects(plot) ? flatShape([plot], 0.07) : null), [plot]);
   if (plot.length < 3) return null;
   return (
     <>

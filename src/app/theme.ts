@@ -1,3 +1,5 @@
+import type { UseType } from "../core/rules";
+
 // Colours for the two renderers that cannot read CSS variables: the map layers and the 3D scene.
 // The source of truth is the token table in DESIGN.md; src/index.css mirrors the same values.
 export const THEME = {
@@ -15,29 +17,41 @@ export const THEME = {
     sky: "#f0f1f2",
     /** Top of the sky; it fades down to `sky` at the horizon. */
     skyTop: "#dbe4ec",
-    ground: "#e8e8e8",
-    road: "#fafafa",
-    elevatedRoad: "#b5b5b5",
+    ground: "#eceae5",
+    road: "#c6c8ca",
+    elevatedRoad: "#b3b1ad",
+    trunk: "#8c7b6b",
     /** Surrounding buildings with a recorded height, and with an estimated one. */
     building: "#e2e2e2",
     buildingEstimated: "#f2f2f2",
     plot: "#ffffff",
-    /** The design's faces are a lighter tint of brand so they stay orange when lit and shaded. */
-    design: "#f08c4a",
-    designLine: "#7a2e0b",
-    /** Glazing and trim on the design's drawn facade: darker and lighter tints of the same orange. */
-    designGlass: "#a85a2a",
-    designTrim: "#f9cdab",
-    designRoof: "#f6b78a",
     /** Windows on surrounding buildings, a shade under their wall. */
-    buildingWindow: "#e3e7ea",
+    buildingWindow: "#d6e0ea",
     /** Open ground on the plot: paving, planted ground and trees. */
     paving: "#f4f2ee",
     planted: "#b9d3a8",
     tree: "#7fae6b",
-    /** Road markings and kerbs. */
-    marking: "#d9d9d9",
+    /** Road centre lines. */
+    marking: "#ffffff",
+    /** The design in 3D wears its building type's colour. Condo's is a lighter tint of brand. */
+    use: { condo: "#f08c4a", hotel: "#a48fd4", office: "#57b0a6", retail: "#e2b340" },
+    /** Light at the ends of the day: low sun, the sky at the horizon and overhead. */
+    sunLow: "#ffb074",
+    skyDawn: "#f6dac6",
+    skyTopDawn: "#bcc6dc",
     skyLight: "#ffffff",
     groundLight: "#d6d6d6",
   },
 } as const;
+
+const mix = (a: string, b: string, t: number) => {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** The wall, glazing, trim, roof and outline colours of a design, all tints of its type's colour. */
+export function designColours(use: UseType) {
+  const wall = THEME.scene.use[use];
+  return { wall, glass: mix(wall, "#3a2a20", 0.45), trim: mix(wall, "#ffffff", 0.6), roof: mix(wall, "#ffffff", 0.32), line: mix(wall, "#1a1a1a", 0.6) };
+}

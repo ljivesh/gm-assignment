@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyse } from "./core/analyse";
 import { centroid, makeProjection, type LngLat } from "./core/geom";
-import { STATION_RADIUS, type UseType } from "./core/rules";
+import { STATION_RADIUS, USES, type UseType } from "./core/rules";
 import { Box, Crosshair, Layers, Maximize2 } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import LeftPanel from "./app/LeftPanel";
 import MapView from "./app/MapView";
 import Scene from "./app/Scene";
 import StepFlow from "./app/StepFlow";
+import SunBar from "./app/SunBar";
+import { THEME } from "./app/theme";
 import TopBar, { type Step } from "./app/TopBar";
 import { loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
 import { PROFILES } from "./core/programme";
@@ -226,9 +228,10 @@ export default function App() {
                   Drag a corner to reshape · click an edge to mark or unmark the road · right-click a corner to remove it
                 </div>
               )}
+              {mainView === "3d" && <SunBar className="absolute left-1/2 top-14 z-10 -translate-x-1/2" />}
               <div className={cn("pointer-events-none absolute bottom-3 right-3 z-10 hidden space-y-1 px-3 py-2 type-caption", FLOAT, mainView === "3d" && "sm:block")}>
                 <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
-                <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-design" />Selected design</div>
+                <div className="flex items-center gap-2"><span className="size-2.5" style={{ backgroundColor: THEME.scene.use[study.use] }} />Selected design · {USES[study.use].label.toLowerCase()}</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
                 <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
                 <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>

@@ -38,7 +38,6 @@
   --ok-ink: #237a36;
   --destructive: #c92a2a;
   /* 3D scene colours the legend has to match (see src/app/theme.ts). */
-  --scene-design: #f08c4a;
   --scene-estimated: #f2f2f2;
   --scene-planted: #b9d3a8;
 }
@@ -68,7 +67,6 @@
   --color-space-ink: var(--space-ink);
   --color-ok: var(--ok);
   --color-ok-ink: var(--ok-ink);
-  --color-scene-design: var(--scene-design);
   --color-scene-estimated: var(--scene-estimated);
   --color-scene-planted: var(--scene-planted);
   /* Two radii: controls (6) and cards or floating panels (8). */

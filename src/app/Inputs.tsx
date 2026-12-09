@@ -2,6 +2,7 @@
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { USES, type UseType } from "../core/rules";
+import { THEME } from "./theme";
 import NumberField from "./NumberField";
 import { Notice, TextButton } from "./ui";
 
@@ -56,7 +57,10 @@ export function BuildingInputs(p: { use: UseType; floorHeight: number; onUse: (u
     <div className="space-y-3">
       <ToggleGroup type="single" variant="outline" size="sm" className="w-full" value={p.use} onValueChange={(v) => { if (v) p.onUse(v as UseType); }} aria-label="Building type">
         {(Object.keys(USES) as UseType[]).map((u) => (
-          <ToggleGroupItem key={u} value={u} className="min-w-0 flex-1 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground" title={USES[u].label}>{u === "condo" ? "Condo" : USES[u].label}</ToggleGroupItem>
+          <ToggleGroupItem key={u} value={u} className="min-w-0 flex-1 px-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground" title={USES[u].label}>
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: THEME.scene.use[u] }} aria-hidden />
+            {u === "condo" ? "Condo" : USES[u].label}
+          </ToggleGroupItem>
         ))}
       </ToggleGroup>
       <div className="flex items-center justify-between">

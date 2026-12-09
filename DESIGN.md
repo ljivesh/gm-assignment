@@ -23,22 +23,25 @@ colors:
   scene:
     sky: "#f0f1f2"
     sky-top: "#dbe4ec"
-    ground: "#e8e8e8"
-    road: "#fafafa"
-    elevated-road: "#b5b5b5"
+    ground: "#eceae5"
+    road: "#c6c8ca"
+    elevated-road: "#b3b1ad"
     building: "#e2e2e2"
     building-estimated: "#f2f2f2"
     plot: "#ffffff"
-    design: "#f08c4a"
-    design-line: "#7a2e0b"
-    design-glass: "#a85a2a"
-    design-trim: "#f9cdab"
-    design-roof: "#f6b78a"
-    building-window: "#e3e7ea"
+    use-condo: "#f08c4a"
+    use-hotel: "#a48fd4"
+    use-office: "#57b0a6"
+    use-retail: "#e2b340"
+    building-window: "#d6e0ea"
+    trunk: "#8c7b6b"
+    sun-low: "#ffb074"
+    sky-dawn: "#f6dac6"
+    sky-top-dawn: "#bcc6dc"
     paving: "#f4f2ee"
     planted: "#b9d3a8"
     tree: "#7fae6b"
-    marking: "#d9d9d9"
+    marking: "#ffffff"
 typography:
   title:
     fontFamily: Inter Variable
@@ -179,7 +182,7 @@ The interface is light only.
 | `subtle` | `#f0f0f0` | Stat blocks, hover, tab track | |
 | `border` | `#e5e5e5` | Hairlines between sections; decorative, carries no meaning | |
 | `control-border` | `#8f8f8f` | Outline of inputs and checkboxes | 3.23 |
-| `brand` | `#e8590c` | The selected design, the road edge, the selection ring | 3.58 |
+| `brand` | `#e8590c` | The road edge, the selection ring and the selected card | 3.58 |
 | `brand-ink` | `#c2410c` | Brand as text, and behind white text | 5.18 |
 | `space` | `#1c7ed6` | The allowed space, only | 4.20 |
 | `space-ink` | `#1864ab` | Space as text or line | 6.09 |
@@ -201,15 +204,19 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Plot | `text` outline, `text` fill at 14% | `text` outline on `scene.plot` |
 | Road edge | `brand`, thicker line | `brand` line, `brand-ink` label |
 | Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
-| Selected design | | `scene.design` walls with a drawn facade in `scene.design-glass` and `scene.design-trim`; `scene.design-roof` roofs; `scene.design-line` outlines |
+| Selected design | | Walls in the building type's colour (`scene.use-condo`, `use-hotel`, `use-office`, `use-retail`), with glazing, trim, roof and outline derived from it as darker and lighter tints |
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
 | Surroundings | base map | `scene.building` with `scene.building-window` windows; `scene.building-estimated` where the height is a guess; `scene.marking` road centre lines |
-| Sky | | `scene.sky-top` overhead fading to `scene.sky` at the horizon |
+| Sky and light | | `scene.sky-top` overhead fading to `scene.sky` at the horizon; towards sunrise and sunset these shift to `scene.sky-top-dawn` and `scene.sky-dawn`, and sunlight to `scene.sun-low` |
 
-`scene.design` is a lighter tint of `brand`, so the mass still reads as orange once it is lit and shaded.
+`scene.use-condo` is a lighter tint of `brand`, so a condo still reads as orange once it is lit and shaded.
 
-Facades are drawn in code, never photographs: one tile is one bay wide and one floor high, so the floor lines in the picture are the real floors. The design's facade uses only tints of its own orange, and each building type has its own pattern (balconies for a condo, single windows for a hotel, ribbon glazing for an office, blank panels for retail). Green is used for planted ground and nothing else. Nothing is drawn above a building's stated height: roof details are flat.
+Facades are drawn in code, never photographs: one tile is one bay wide and one floor high, so the floor lines in the picture are the real floors. The design's facade uses only tints of its type's colour, and each building type has its own pattern (balconies for a condo, single windows for a hotel, ribbon glazing for an office, blank panels for retail). Green is used for planted ground and nothing else.
+
+In the 3D view the design wears its building type's colour: orange for a condo, violet for a hotel, teal for an office, gold for retail. The same colour is the dot on the type buttons and the legend swatch. `brand` orange still marks the road edge and whatever is selected in the panels. Roads are asphalt grey with white centre lines; the rest of the surroundings stay near-neutral so the design is the most colourful thing in view.
+
+The sun is real: its position is computed for Bangkok for the chosen date and time, so the shadows are a shadow study, not decoration. Sky light is kept low enough that sunlit ground never burns out to white. Nothing is drawn above a building's stated height: roof details are flat.
 
 ## Typography
 

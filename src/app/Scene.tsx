@@ -9,7 +9,10 @@ import { centroid, inset, pointInRing, shrinkToArea, shapeArea, subtract, type R
 import { grounds } from "./landscape";
 import { BAY, facade, type FacadeKind } from "./facades";
 import { buildingsGeometry, facadeWalls, flatShape, outlines, roadMarkings, roadsGeometry, roofCaps, shell } from "./meshes";
-import { THEME } from "./theme";
+import { designColours, THEME } from "./theme";
+import { sunPosition } from "../core/sun";
+import { useSun } from "./sunStore";
+import type { UseType } from "../core/rules";
 import type { Site } from "./site";
 
 export type SceneEdge = { road: boolean; width: number; name: string };
@@ -127,12 +130,12 @@ function facadeGroups(design: Design): { kind: FacadeKind; floors: Design["floor
   ].filter((g) => g.floors.length > 0);
 }
 
-function Walls({ kind, floors }: { kind: FacadeKind; floors: Design["floors"] }) {
+function Walls({ kind, use, floors }: { kind: FacadeKind; use: UseType; floors: Design["floors"] }) {
   const g = useDisposable(() => facadeWalls(floors, BAY[kind]), [floors, kind]);
   if (!g) return null;
   return (
     <mesh geometry={g} castShadow receiveShadow>
-      <meshStandardMaterial map={facade(kind)} roughness={0.75} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+      <meshStandardMaterial key={`${kind}|${use}`} map={facade(kind, use)} roughness={0.75} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
     </mesh>
   );
 }
@@ -164,7 +167,7 @@ function Grounds({ plot, design }: { plot: Ring; design: Design }) {
         <>
           <instancedMesh key={`t${count}`} ref={trunks} args={[undefined, undefined, count]} castShadow>
             <cylinderGeometry args={[0.14, 0.18, 2.2, 6]} />
-            <meshStandardMaterial color={C.elevatedRoad} roughness={1} />
+            <meshStandardMaterial color={C.trunk} roughness={1} />
           </instancedMesh>
           <instancedMesh key={`c${count}`} ref={crowns} args={[undefined, undefined, count]} castShadow>
             <icosahedronGeometry args={[1.7, 1]} />
@@ -195,6 +198,7 @@ function roofDetails(design: Design) {
 function Building({ design }: { design: Design }) {
   const groups = useMemo(() => facadeGroups(design), [design]);
   const mass = useDisposable(() => roofCaps(design.floors), [design]);
+  const tint = designColours(design.use);
   const roof = useMemo(() => roofDetails(design), [design]);
   // Outlines at the ground and wherever a roof or terrace starts; the drawn facade already shows each floor.
   const lines = useDisposable(() => outlines([
@@ -214,12 +218,12 @@ function Building({ design }: { design: Design }) {
   const tc = centroid(top.shape[0]);
   return (
     <>
-      {groups.map((g) => <Walls key={g.kind} kind={g.kind} floors={g.floors} />)}
+      {groups.map((g) => <Walls key={g.kind} kind={g.kind} use={design.use} floors={g.floors} />)}
       <mesh geometry={mass} castShadow receiveShadow>
-        <meshStandardMaterial color={C.designRoof} roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+        <meshStandardMaterial color={tint.roof} roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
       </mesh>
       {terraces && <mesh geometry={terraces} receiveShadow><meshStandardMaterial color={C.planted} roughness={1} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>}
-      <lineSegments geometry={lines}><lineBasicMaterial color={C.designLine} transparent opacity={0.55} /></lineSegments>
+      <lineSegments geometry={lines}><lineBasicMaterial color={tint.line} transparent opacity={0.55} /></lineSegments>
       <Html position={[tc.x, top.z1 + 2, -tc.y]} center zIndexRange={[5, 0]} className="tag tag-height">
         {design.height.toFixed(1)} m · {design.floors.length} floors
       </Html>
@@ -247,38 +251,64 @@ function Rig({ plot, focusKey, height }: { plot: Ring; focusKey: number; height:
   return null;
 }
 
-/** A dome that fades from pale blue overhead to the horizon colour, which the fog also uses. */
-function Sky({ x, z }: { x: number; z: number }) {
-  const g = useDisposable(() => {
-    const s = new THREE.SphereGeometry(2400, 24, 12);
-    const top = new THREE.Color(C.skyTop), low = new THREE.Color(C.sky), col: number[] = [];
-    const p = s.getAttribute("position");
-    for (let i = 0; i < p.count; i++) {
-      const t = Math.min(1, Math.max(0, p.getY(i) / 2400) * 2.5);
-      const c = low.clone().lerp(top, t);
-      col.push(c.r, c.g, c.b);
-    }
-    s.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    return s;
-  }, []);
-  return <mesh geometry={g} position={[x, 0, z]}><meshBasicMaterial vertexColors side={THREE.BackSide} fog={false} depthWrite={false} /></mesh>;
+const mixColour = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
+
+/** The light for the sun's place in the sky: warm and weak when it is low, white and full from about 35 degrees up. */
+function useDaylight() {
+  const { day, hour } = useSun();
+  return useMemo(() => {
+    const { altitude, azimuth } = sunPosition(day, hour);
+    const alt = (Math.max(altitude, 0) * Math.PI) / 180, az = (azimuth * Math.PI) / 180;
+    const high = Math.min(1, Math.max(0, altitude / 30));
+    return {
+      // Scene axes: x is east, y is up, z is minus north.
+      dir: new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)),
+      sun: mixColour(C.sunLow, "#ffffff", high),
+      // Fades in over the first few degrees, so there are no endless shadows at sunrise and sunset.
+      sunPower: Math.min(1, Math.max(0, (altitude - 1) / 5)) * (1.1 + 0.45 * high),
+      // Sky light is kept well under 1 so sunlit ground does not burn out to white and shadows stay readable.
+      // (A directional light needs about three times the number to add the same brightness.)
+      skyPower: 0.64 + 0.04 * high,
+      skyLight: mixColour(C.skyDawn, C.skyLight, 0.7 + 0.3 * high),
+      horizon: mixColour(C.skyDawn, C.sky, high),
+      zenith: mixColour(C.skyTopDawn, C.skyTop, high),
+    };
+  }, [day, hour]);
 }
 
-function Sun({ x, z }: { x: number; z: number }) {
+/** Sunlight, sky light, a sky dome and fog, all set by the time of day. */
+function Daylight({ x, z }: { x: number; z: number }) {
+  const d = useDaylight();
   const light = useRef<THREE.DirectionalLight>(null);
+  const dome = useDisposable(() => new THREE.SphereGeometry(2400, 24, 12), []);
   useEffect(() => {
     const l = light.current;
     if (!l) return;
+    l.position.set(x + d.dir.x * 500, d.dir.y * 500, z + d.dir.z * 500);
     l.target.position.set(x, 0, z);
     l.target.updateMatrixWorld();
-  }, [x, z]);
+  }, [x, z, d]);
+  useEffect(() => {
+    const p = dome.getAttribute("position"), col: number[] = [];
+    for (let i = 0; i < p.count; i++) {
+      const c = d.horizon.clone().lerp(d.zenith, Math.min(1, Math.max(0, p.getY(i) / 2400) * 2.5));
+      col.push(c.r, c.g, c.b);
+    }
+    dome.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  }, [dome, d]);
   return (
-    <directionalLight
-      ref={light} position={[x - 180, 320, z + 140]} intensity={1.6} castShadow
-      shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.6}
-      shadow-camera-left={-420} shadow-camera-right={420} shadow-camera-top={420} shadow-camera-bottom={-420}
-      shadow-camera-near={10} shadow-camera-far={900}
-    />
+    <>
+      <color attach="background" args={[d.horizon]} />
+      <fog attach="fog" args={[d.horizon, 520, 1150]} />
+      <hemisphereLight args={[d.skyLight, C.groundLight, d.skyPower]} />
+      <directionalLight
+        ref={light} color={d.sun} intensity={d.sunPower} castShadow
+        shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.6}
+        shadow-camera-left={-460} shadow-camera-right={460} shadow-camera-top={460} shadow-camera-bottom={-460}
+        shadow-camera-near={10} shadow-camera-far={1400}
+      />
+      <mesh geometry={dome} position={[x, 0, z]}><meshBasicMaterial vertexColors side={THREE.BackSide} fog={false} depthWrite={false} /></mesh>
+    </>
   );
 }
 
@@ -286,12 +316,8 @@ export default function Scene(props: Props) {
   const { site, plot, edges, envelope, design, showEnvelope, showDesign, focusKey } = props;
   const c = plot.length >= 3 ? centroid(plot) : { x: 0, y: 0 };
   return (
-    <Canvas flat shadows="soft" dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
-      <color attach="background" args={[C.sky]} />
-      <fog attach="fog" args={[C.sky, 520, 1150]} />
-      <Sky x={c.x} z={-c.y} />
-      <hemisphereLight args={[C.skyLight, C.groundLight, 1.9]} />
-      <Sun x={c.x} z={-c.y} />
+    <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
+      <Daylight x={c.x} z={-c.y} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c.x, 0, -c.y]} receiveShadow>
         <planeGeometry args={[5000, 5000]} />
         <meshStandardMaterial color={C.ground} roughness={1} />

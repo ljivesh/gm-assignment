@@ -53,6 +53,17 @@ export default function LeftPanel(p: Props) {
         <TypeButtons use={p.use} onUse={p.onUse} />
       </Section>
 
+      {r?.ceiling && (
+        <Section title="Most you can build">
+          <div className="type-figure whitespace-nowrap">{n0(r.ceiling.best)} m²</div>
+          <div className="num type-caption text-muted-foreground">{Math.round((r.ceiling.best / r.ceiling.allowed) * 100)}% of the {n0(r.ceiling.allowed)} m² the zone's floor area ratio allows</div>
+          {r.ceiling.kind === "far"
+            ? <p className="mt-2 type-caption">Nothing holds it back: the largest design uses the floor area the zone allows.</p>
+            : <p className="mt-2 type-caption"><span className="text-muted-foreground">Held back by · </span>{r.ceiling.reason}</p>}
+          {r.ceiling.unlock && <p className="mt-1 type-caption text-muted-foreground">{r.ceiling.unlock}</p>}
+        </Section>
+      )}
+
       <Section title="Designs that fit">
         {(!r || r.designs.length === 0) && <p className="text-muted-foreground">No design to show yet.</p>}
         <div className="space-y-2">

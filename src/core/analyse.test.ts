@@ -270,3 +270,41 @@ describe("bad input is reported, not crashed on", () => {
     expect(analyse(input(rect(40, 50), [0], 12, { floorHeight: 0 })).ok).toBe(false);
   });
 });
+
+describe("the ceiling says what holds the floor area back", () => {
+  const kind = (inp: Input) => { const r = analyse(inp); expect(r.ceiling!.best).toBe(Math.max(...r.designs.map((d) => d.gfa))); expect(r.ceiling!.allowed).toBe(r.maxFloorArea); return r.ceiling!; };
+  it("a narrow road keeps the building out of the tall class", () => {
+    const c = kind(input(rect(60, 80), [0], 8));
+    expect(c.kind).toBe("road");
+    expect(c.unlock).toMatch(/10 m wide/);
+  });
+  it("a road under 18 m stops a big plot at 30,000 m²", () => {
+    const c = kind(input(rect(90, 90), [0], 12));
+    expect(c.kind).toBe("size");
+    expect(c.best).toBeLessThanOrEqual(30000);
+    expect(c.reason).toMatch(/18 m wide/);
+  });
+  it("on a road of 18 m the same plot is no longer stopped at 30,000 m²", () => {
+    const c = kind(input(rect(90, 90), [0], 18));
+    expect(c.kind).not.toBe("size");
+    expect(c.best).toBeGreaterThan(30000);
+  });
+  it("a size condition on the building type is named", () => {
+    const c = kind(input(rect(60, 80), [0], 12, { use: "office" }));
+    expect(["use", "shape", "far"]).toContain(c.kind);
+    if (sizeCondition("office", 12, false) && c.best >= sizeCondition("office", 12, false)!.cap * 0.95) expect(c.kind).toBe("use");
+  });
+  it("a small plot on a wide road is held back by its shape or by nothing", () => {
+    const c = kind(input(rect(30, 40), [0], 30));
+    expect(["shape", "far"]).toContain(c.kind);
+  });
+  it("there is no ceiling when nothing fits", () => {
+    expect(analyse(input(rect(5, 30), [0], 12)).ceiling).toBeNull();
+  });
+  it("a stepped design under 23 m is not called a tower", () => {
+    for (const w of [8, 12, 18, 30]) for (const size of [[60, 80], [90, 90], [120, 70]]) {
+      const d = byId(analyse(input(rect(size[0], size[1]), [0], w)), "stepped");
+      if (d) expect(d.name).toBe(d.height < 23 ? "Stepped block" : "Stepped tower");
+    }
+  });
+});

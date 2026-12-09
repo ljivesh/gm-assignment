@@ -98,6 +98,20 @@ export type Result = {
   assumptions: string[];
   envelope: { low: Slice[]; tall: Slice[] };
   designs: Design[];
+  /** The most floor area any design reaches, against what the zone's ratio allows, and the one thing holding it back. */
+  ceiling: Ceiling | null;
+};
+
+export type Ceiling = {
+  /** Floor area the zone's floor area ratio allows on this plot. */
+  allowed: number;
+  /** Floor area of the largest design. */
+  best: number;
+  /** far: nothing holds it back. road, use, size: a rule tied to the road or the building type. shape: setbacks, height and open space. */
+  kind: "far" | "road" | "use" | "size" | "shape";
+  reason: string;
+  /** What would lift the limit, where one input would. */
+  unlock?: string;
 };
 
 const MIN_PLATE = 40; // m2: below this a floor is not a usable building
@@ -153,7 +167,7 @@ function analyseLocal(input: Input): Result {
   const n = input.plot.length;
   const empty: Result = {
     ok: false, problems: [], plotArea: 0, maxFloorArea: 0, frontage: 0, widestRoad: 0,
-    tall: { ok: false, reason: "" }, rules: [], assumptions: [], envelope: { low: [], tall: [] }, designs: [],
+    tall: { ok: false, reason: "" }, rules: [], assumptions: [], envelope: { low: [], tall: [] }, designs: [], ceiling: null,
   };
 
   if (n < 3) return { ...empty, problems: ["Draw at least three corners to make a plot."] };
@@ -325,8 +339,11 @@ function analyseLocal(input: Input): Result {
   if (block) {
     const court = block[0].shape.length > 1;
     const size = block[0].area * block.length >= lowCap - 1 && lowCap >= XL_AREA - 1 ? "held just under the 10,000 m² class limit" : "at the largest footprint the rules allow";
+    // What the next class up would cost, where this design stops at the class limit and not at the plot's own limits.
+    const atClass = lowCap >= XL_AREA - 1 && block[0].area * block.length >= lowCap - 1;
+    const beyond = !atClass ? "" : tall.ok ? " Going past either makes it a tall or extra-large building, which must keep 6 m from every boundary." : ` Going past either needs a road at least ${TALL_ROAD} m wide with ${TALL_FRONTAGE} m of frontage, which this plot does not have.`;
     designs.push(finish("midrise", court ? profile.names.court : profile.names.block,
-      `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${floorsText(block.length)}, ${size}.${court ? " The courtyard keeps every room near a window and counts as open space." : ""}`,
+      `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${floorsText(block.length)}, ${size}.${beyond}${court ? " The courtyard keeps every room near a window and counts as open space." : ""}`,
       "low", court ? "court" : "block", block));
   }
   // Low class, second option: one daylit bar where depth matters, otherwise a smaller block with more open ground.
@@ -371,7 +388,11 @@ function analyseLocal(input: Input): Result {
       } else if (use !== "retail" || designs.length < 2) {
         const stepped = steppedTower(tallCap);
         if (stepped && stepped.length && (!tower || stepped.length !== tower.length)) {
-          designs.push(finish("stepped", "Stepped tower", "Fills the allowed space from the ground up and steps back under the road height line every four floors, so it is lower than a straight tower for the same area.", "tall", "stepped", stepped));
+          // Under 23 m it is in this class by floor area alone, and calling it a tower would mislead.
+          const low = stepped[stepped.length - 1].z1 < TALL_HEIGHT;
+          designs.push(finish("stepped", low ? "Stepped block" : "Stepped tower", low
+            ? "Under 23 m but 10,000 m² or more, so it counts as extra large and keeps 6 m from every boundary. Fills the allowed space from the ground up, stepping back under the road height line."
+            : "Fills the allowed space from the ground up and steps back under the road height line every four floors, so it is lower than a straight tower for the same area.", "tall", "stepped", stepped));
         }
       }
     }
@@ -527,5 +548,25 @@ function analyseLocal(input: Input): Result {
 
   const problems: string[] = [];
   if (designs.length === 0) problems.push("No building fits: after the setbacks there is less than 40 m² left to build on.");
-  return { ok: designs.length > 0, problems, plotArea, maxFloorArea, frontage, widestRoad, tall, rules, assumptions: assumptions(use, fh, gh), envelope, designs };
+  return { ok: designs.length > 0, problems, plotArea, maxFloorArea, frontage, widestRoad, tall, rules, assumptions: assumptions(use, fh, gh), envelope, designs, ceiling: ceiling() };
+
+  /** The largest design against the zone's ratio, and the single reason for any gap. The first reason that applies wins. */
+  function ceiling(): Ceiling | null {
+    if (!designs.length) return null;
+    const best = Math.max(...designs.map((d) => d.gfa));
+    const at = (cap: number) => best >= cap * 0.95;
+    if (best >= maxFloorArea * 0.98) return { allowed: maxFloorArea, best, kind: "far", reason: "Nothing: the largest design uses the floor area the zone allows." };
+    if (!tall.ok) {
+      return { allowed: maxFloorArea, best, kind: "road", reason: tall.reason,
+        unlock: `A road at least ${TALL_ROAD} m wide, with ${TALL_FRONTAGE} m of frontage, would allow a building of 23 m or more.` };
+    }
+    if (cond && cond.cap < maxFloorArea && at(cond.cap)) {
+      return { allowed: maxFloorArea, best, kind: "use", reason: `${USES[use].label} size condition: ${cond.reason}; capped at ${m2(cond.cap)}.` };
+    }
+    if (widestRoad < XXL_ROAD && maxFloorArea > XXL_AREA && at(XXL_AREA)) {
+      return { allowed: maxFloorArea, best, kind: "size", reason: `A building over 30,000 m² needs a road at least ${XXL_ROAD} m wide. The widest road here is ${m(widestRoad)}.`,
+        unlock: `On a road ${XXL_ROAD} m or wider the 30,000 m² limit falls away; setbacks, height and open space would then decide.` };
+    }
+    return { allowed: maxFloorArea, best, kind: "shape", reason: "The shape of the plot: what is left after the setbacks, the height line from the road and the open space the rules require." };
+  }
 }

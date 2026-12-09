@@ -29,6 +29,15 @@ export const THEME = {
     neighbours: ["#ebe6dc", "#e6d9c2", "#dccdb4", "#dcc0b0", "#c9d3dc", "#cfd6cb"],
     /** Roofs lean towards this concrete grey. */
     roof: "#c9c8c4",
+    /** Tile roofs on small houses, and the things that stand on flat roofs: stair cores, water tanks, air-conditioning units. */
+    tiles: ["#b06a52", "#a25f4c", "#93908b", "#7f6c60", "#b78d6f"],
+    /** On the design's roof: a timber deck, pool water, solar panels. */
+    timber: "#cdb08a",
+    pool: "#6fc3dc",
+    solar: "#34425a",
+    roofCore: "#c4c0b8",
+    roofTank: "#9fb3c2",
+    roofUnit: "#b6b9bd",
     /** Windows on surrounding buildings, a shade under their wall. */
     buildingWindow: "#d6e0ea",
     /** Open ground on the plot: paving, planted ground and trees. */
@@ -39,6 +48,10 @@ export const THEME = {
     park: "#c6dbb3",
     water: "#bcd5e6",
     pitch: "#dde0cc",
+    /** Pavements beside the roads, mapped car parks and marketplaces. */
+    pavement: "#dcdad4",
+    parking: "#d2d3d4",
+    market: "#e8dcc6",
     /** Street life. Vehicle paints are muted; the pink and the yellow-green are Bangkok taxis. Buses take the last two. */
     vehicles: ["#f4f4f1", "#cfd2d6", "#8d9299", "#4b4f55", "#e795ad", "#d9c64f", "#7d8fa6"],
     buses: ["#e8853b", "#5a86c4"],

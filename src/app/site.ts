@@ -13,6 +13,8 @@ export type Site = {
   green: SiteGreen[] | null; trees: Pt[];
   /** Mapped traffic signals and pedestrian crossings. */
   signals: Pt[]; crossings: Pt[];
+  /** Mapped open-air car parks and marketplaces. */
+  paved: { ring: Ring; kind: "parking" | "market" }[];
 };
 
 type IndexEntry = { id: string; subzone: string; origin: LngLat };
@@ -54,6 +56,7 @@ type RawSite = {
   trees?: number[];
   signals?: number[];
   crossings?: number[];
+  paved?: { p: number[]; k: number }[];
 };
 const GREEN_KINDS = ["green", "water", "pitch", "green"] as const;
 const cache = new Map<string, Promise<Site | null>>();
@@ -92,6 +95,7 @@ function decode(raw: RawSite): Site {
     trees: pts(raw.trees ?? []),
     signals: pts(raw.signals ?? []),
     crossings: pts(raw.crossings ?? []),
+    paved: (raw.paved ?? []).map((g) => ({ ring: pts(g.p), kind: g.k === 1 ? "market" : "parking" })),
   };
 }
 

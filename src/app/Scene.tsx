@@ -6,10 +6,11 @@ import { Bloom, EffectComposer, GodRays } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Design, Slice } from "../core/analyse";
-import { centroid, inset, orient, pointInRing, shrinkToArea, shapeArea, subtract, unionShapes, type Pt, type Ring, type Shape } from "../core/geom";
+import { centroid, inset, orient, pointInRing, shapeArea, subtract, unionShapes, type Pt, type Ring, type Shape } from "../core/geom";
+import { detailFor, type Part } from "./detail";
 import { grounds, scatter } from "./landscape";
 import { BAY, facade, type FacadeKind } from "./facades";
-import { buildingsGeometry, facadeWalls, flatShape, outlines, roadMarkings, roadsGeometry, roofCaps, shell } from "./meshes";
+import { buildingsGeometry, facadeWalls, flatShape, mergePrisms, outlines, roadMarkings, roadsGeometry, roofCaps, shell } from "./meshes";
 import { designColours, THEME } from "./theme";
 import { sunPosition } from "../core/sun";
 import { useSun } from "./sunStore";
@@ -33,6 +34,8 @@ type Props = {
 };
 
 const RADIUS = 560;
+/** Width of the footpath drawn each side of a road, in metres. An assumption: footpaths are not in the map data. */
+const PAVEMENT = 1.8;
 const C = THEME.scene;
 
 function useDisposable<T extends THREE.BufferGeometry | null>(make: () => T, deps: unknown[]): T {
@@ -53,6 +56,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       elevated: site.roads.filter((r) => r.elevated && r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS + 80)),
       green: (site.green ?? []).filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS)),
       trees: site.trees.filter((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS),
+      paved: site.paved.filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS)),
     };
   }, [site, cellX, cellY]);
   // Buildings standing on the plot are cleared: the study assumes a redeveloped site.
@@ -65,6 +69,11 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   }, [near, onPlotKey]);
   useEffect(() => () => { buildings.walls.dispose(); buildings.roofs.dispose(); }, [buildings]);
   const ground = useDisposable(() => roadsGeometry(near.ground, 0.04), [near]);
+  // A pavement each side of every public road: the carriageway widened by a footpath's width, laid just under it.
+  const pavement = useDisposable(() => roadsGeometry(near.ground.filter((r) => r.kind !== "service").map((r) => ({ ...r, w: r.w + 2 * PAVEMENT })), 0.034), [near]);
+  const lot = (kind: "parking" | "market") => flatShape(unionShapes(near.paved.filter((g) => g.kind === kind).map((g) => orient(g.ring))), 0.026);
+  const parking = useDisposable(() => lot("parking"), [near]);
+  const market = useDisposable(() => lot("market"), [near]);
   const elevated = useDisposable(() => roadsGeometry(near.elevated, 11), [near]);
   const marks = useDisposable(() => {
     const cx = cellX * 120, cy = cellY * 120;
@@ -87,6 +96,9 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       {park && <mesh geometry={park} receiveShadow><meshStandardMaterial color={C.park} roughness={1} side={THREE.DoubleSide} /></mesh>}
       {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} /></mesh>}
       {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} /></mesh>}
+      {parking && <mesh geometry={parking} receiveShadow><meshStandardMaterial color={C.parking} roughness={1} side={THREE.DoubleSide} /></mesh>}
+      {market && <mesh geometry={market} receiveShadow><meshStandardMaterial color={C.market} roughness={1} side={THREE.DoubleSide} /></mesh>}
+      <mesh geometry={pavement} receiveShadow><meshStandardMaterial color={C.pavement} roughness={1} side={THREE.DoubleSide} /></mesh>
       <Trees points={trees} />
       <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
@@ -152,7 +164,7 @@ function facadeGroups(design: Design): { kind: FacadeKind; floors: Design["floor
   ].filter((g) => g.floors.length > 0);
 }
 
-function Walls({ kind, use, floors }: { kind: FacadeKind; use: UseType; floors: Design["floors"] }) {
+function Walls({ kind, use, floors }: { kind: FacadeKind; use: UseType; floors: Part[] }) {
   const g = useDisposable(() => facadeWalls(floors, BAY[kind]), [floors, kind]);
   if (!g) return null;
   return (
@@ -206,33 +218,54 @@ function Grounds({ plot, design }: { plot: Ring; design: Design }) {
   );
 }
 
-/** Flat roof details: planted terraces where the building steps back, a walkway line round each roof, and the core on top. */
+/** Planted terraces where the building steps back. */
 function roofDetails(design: Design) {
-  const terraces: { shape: Shape; z: number }[] = [], lines: { shape: Shape; z: number }[] = [];
+  const terraces: { shape: Shape; z: number }[] = [];
   design.floors.forEach((f, i) => {
     const next = design.floors[i + 1];
-    if (next && next.shape === f.shape) return;
-    const exposed = next ? subtract(f.shape, next.shape) : f.shape;
-    if (next) { const t = inset(exposed, 1.2); if (shapeArea(t) > 6) terraces.push({ shape: t, z: f.z1 + 0.04 }); }
-    else {
-      lines.push({ shape: inset(f.shape, 1), z: f.z1 + 0.05 });
-      if (f.shape.length === 1) lines.push({ shape: shrinkToArea(f.shape, f.area * 0.12), z: f.z1 + 0.05 });
-    }
+    if (!next || next.shape === f.shape) return;
+    const t = inset(subtract(f.shape, next.shape), 1.2);
+    if (shapeArea(t) > 6) terraces.push({ shape: t, z: f.z1 + 0.04 });
   });
-  return { terraces, lines };
+  return { terraces };
 }
 
-function Building({ design }: { design: Design }) {
-  const groups = useMemo(() => facadeGroups(design), [design]);
-  const mass = useDisposable(() => roofCaps(design.floors), [design]);
+/** A set of solid parts as one mesh in one colour. */
+function Solid({ parts, color, opacity, shadow = true }: { parts: Part[]; color: string; opacity?: number; shadow?: boolean }) {
+  const g = useDisposable(() => mergePrisms(parts), [parts]);
+  if (!g) return null;
+  return (
+    <mesh geometry={g} castShadow={shadow && opacity == null} receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.8} side={THREE.DoubleSide} transparent={opacity != null} opacity={opacity ?? 1} />
+    </mesh>
+  );
+}
+
+function Flat({ at, color, rough = 1 }: { at: { shape: Shape; z: number } | null; color: string; rough?: number }) {
+  const g = useDisposable(() => (at ? flatShape(at.shape, at.z) : null), [at]);
+  if (!g) return null;
+  return <mesh geometry={g} receiveShadow><meshStandardMaterial color={color} roughness={rough} side={THREE.DoubleSide} /></mesh>;
+}
+
+/**
+ * The design. Its outline and height are exactly the ones the checklist was run on; the detail (glass set back
+ * behind slab edges, piers, balcony fronts, a parapet, what is on the roof) is carved inside that, never added.
+ */
+function Building({ design, door }: { design: Design; door: Pt | null }) {
+  const doorX = door?.x, doorY = door?.y;
+  const detail = useMemo(() => detailFor(design, BAY[design.use], doorX == null || doorY == null ? null : { x: doorX, y: doorY }), [design, doorX, doorY]);
+  const groups = useMemo(() => facadeGroups(design).map((g) => ({ kind: g.kind, floors: g.floors.map((f) => detail.glass[f.level - 1]) })), [design, detail]);
+  // Terraces where the building steps back keep their own level; the top deck is the sunk one.
+  const mass = useDisposable(() => roofCaps(design.floors.slice(0, -1)), [design]);
   const tint = designColours(design.use);
   const roof = useMemo(() => roofDetails(design), [design]);
+  const frame = useMemo(() => [...detail.slabs, ...detail.piers, ...detail.rim], [detail]);
+  const way = useMemo(() => (detail.entrance ? [detail.entrance] : []), [detail]);
   // Outlines at the ground and wherever a roof or terrace starts; the drawn facade already shows each floor.
   const lines = useDisposable(() => outlines([
     { shape: design.floors[0].shape, z: 0.1 },
     ...design.floors.filter((f, i) => design.floors[i + 1]?.shape !== f.shape).map((f) => ({ shape: f.shape, z: f.z1 })),
-    ...roof.lines,
-  ]), [design, roof]);
+  ]), [design]);
   const terraces = useDisposable(() => {
     const gs = roof.terraces.map((t) => flatShape(t.shape, t.z)).filter((g): g is THREE.BufferGeometry => !!g);
     if (!gs.length) return null;
@@ -240,15 +273,25 @@ function Building({ design }: { design: Design }) {
     gs.forEach((g) => g.dispose());
     return merged;
   }, [roof]);
-  if (!mass) return null;
   const top = design.floors[design.floors.length - 1];
   const tc = centroid(top.shape[0]);
   return (
     <>
       {groups.map((g) => <Walls key={g.kind} kind={g.kind} use={design.use} floors={g.floors} />)}
-      <mesh geometry={mass} castShadow receiveShadow>
-        <meshStandardMaterial color={tint.roof} roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
-      </mesh>
+      <Solid parts={frame} color={tint.trim} />
+      <Solid parts={detail.rails} color={tint.glass} opacity={0.45} />
+      <Solid parts={way} color={tint.line} />
+      {mass && (
+        <mesh geometry={mass} castShadow receiveShadow>
+          <meshStandardMaterial color={tint.roof} roughness={0.9} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
+        </mesh>
+      )}
+      <Flat at={detail.deck} color={tint.roof} />
+      <Flat at={detail.poolDeck} color={C.timber} />
+      <Flat at={detail.pool} color={C.pool} rough={0.2} />
+      <Solid parts={detail.panels} color={C.solar} />
+      <Solid parts={detail.bays} color={C.marking} shadow={false} />
+      <Solid parts={detail.plant} color={C.roofUnit} />
       {terraces && <mesh geometry={terraces} receiveShadow><meshStandardMaterial color={C.planted} roughness={1} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>}
       <lineSegments geometry={lines}><lineBasicMaterial color={tint.line} transparent opacity={0.55} /></lineSegments>
       <Html position={[tc.x, top.z1 + 2, -tc.y]} center zIndexRange={[5, 0]} className="tag tag-height">
@@ -405,6 +448,13 @@ function Daylight({ x, z }: { x: number; z: number }) {
 export default function Scene(props: Props) {
   const { site, plot, edges, envelope, design, showEnvelope, showDesign, focusKey } = props;
   const c = plot.length >= 3 ? centroid(plot) : { x: 0, y: 0 };
+  // The entrance faces the widest road the plot fronts.
+  let door: Pt | null = null, widest = 0;
+  edges.forEach((e, i) => {
+    if (!e.road || e.width <= widest || plot.length < 3) return;
+    const a = plot[i], b = plot[(i + 1) % plot.length];
+    widest = e.width; door = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  });
   return (
     <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: 35, near: 1, far: 5000, position: [-140, 150, 200] }} gl={{ antialias: true }}>
       <Daylight x={c.x} z={-c.y} />
@@ -416,7 +466,7 @@ export default function Scene(props: Props) {
       {site && <Context site={site} plot={plot} />}
       {site && <StreetLife site={site} plot={plot} moving={props.streetLife} />}
       <PlotMarks plot={plot} edges={edges} />
-      {showDesign && design && <Building design={design} />}
+      {showDesign && design && <Building design={design} door={door} />}
       {showDesign && design && <Grounds plot={plot} design={design} />}
       {showEnvelope && envelope.length > 0 && <Envelope slices={envelope} />}
       <Rig plot={plot} focusKey={focusKey} height={design?.height ?? 30} />

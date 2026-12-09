@@ -51,6 +51,15 @@ colors:
     park: "#c6dbb3"
     water: "#bcd5e6"
     pitch: "#dde0cc"
+    pavement: "#dcdad4"
+    parking: "#d2d3d4"
+    market: "#e8dcc6"
+    timber: "#cdb08a"
+    pool: "#6fc3dc"
+    solar: "#34425a"
+    roof-core: "#c4c0b8"
+    roof-tank: "#9fb3c2"
+    roof-unit: "#b6b9bd"
     vehicle-glass: "#3a4450"
     pole: "#6b6f75"
     lamp-green: "#35d07f"
@@ -222,6 +231,9 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
 | Selected design | | Walls in the building type's colour (`scene.use-condo`, `use-hotel`, `use-office`, `use-retail`), with glazing, trim, roof and outline derived from it as darker and lighter tints |
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
+| Paved ground | | `scene.pavement` strips beside public roads (1.8 m, an assumption), `scene.parking` and `scene.market` where mapped. Bare `scene.ground` means nothing is mapped there |
+| Roofs of neighbours | | Tile reds and greys on small houses; on flat roofs `scene.roof-core`, `scene.roof-tank`, `scene.roof-unit` |
+| Roof of the design | | `scene.timber` deck and `scene.pool` (condo, hotel), `scene.solar` panels (office), white bay lines (retail) |
 | Street life | | Vehicles in muted paints (white, silvers, greys, plus Bangkok's pink and yellow-green taxis; buses orange or blue) with `scene.vehicle-glass`; people in five muted tones; signal poles `scene.pole` with `scene.lamp-*` lamps; zebra crossings in `scene.marking` |
 | Mapped open ground | | `scene.park` parks, gardens and grass; `scene.water`; `scene.pitch` sports pitches. All paler than `scene.planted` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
@@ -266,6 +278,8 @@ A 4 px grid. Spacing tokens: 4, 8, 12, 16, 24.
 - Below 1024 px the panels stack under the canvas.
 
 **Opt-in overlays.** Over the 3D view only four things show by default: the toolbar, the map inset, the Key button, and the road and height labels. Everything else opens on request and closes again: the rule switches (a popover from Rules), the sun study (a row under the toolbar, with its dial in the scene), and the colour key (a popover from Key). Notes that belong to the toolbar stack under it in one column, so they cannot overlap. In the side panels the same rule holds: the inputs fold to a three-line summary once results show, and estimates sit in a tab, not the header.
+
+**Detail is carved, never added.** The design's outline and height are exactly what the checklist measured. Its detail (glass set back behind the slab edges, piers, balcony fronts, a parapet, a pool or panels on the roof) is cut inside that mass: nothing sticks out past the outline or above the checked height, so the picture can never break a rule the checklist passed. That is why there are no projecting balconies, canopies or lift overruns. Surrounding buildings follow the same idea: real footprint, real total height, and a roof form guessed within them.
 
 **Motion.** The only things that move on their own are the street life (vehicles and people) and the sun while its play button is on. Street life has its own toolbar switch and starts off when the system asks for reduced motion. Moving things are small and muted: they must never pull the eye from the design.
 

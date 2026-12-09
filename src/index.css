@@ -43,6 +43,9 @@
   --scene-sun: #f5a524;
   --scene-park: #c6dbb3;
   --scene-water: #bcd5e6;
+  --scene-parking: #d2d3d4;
+  --scene-ground: #eceae5;
+  --scene-market: #e8dcc6;
 }
 
 @theme inline {
@@ -75,6 +78,9 @@
   --color-scene-sun: var(--scene-sun);
   --color-scene-park: var(--scene-park);
   --color-scene-water: var(--scene-water);
+  --color-scene-parking: var(--scene-parking);
+  --color-scene-ground: var(--scene-ground);
+  --color-scene-market: var(--scene-market);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;

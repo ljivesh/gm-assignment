@@ -152,14 +152,14 @@ export function buildStreet(roads: SiteRoad[], signals: Pt[], centre: Pt, radius
   vehicles.forEach((v, i) => order[v.lane].push(i));
   order.forEach((ids) => ids.sort((a, b) => vehicles[a].s - vehicles[b].s));
 
-  // People keep to the kerb line of the smaller roads, each on their own stretch, turning back at its ends.
+  // People keep to the pavement (drawn 1.8 m wide beside each road) of the smaller roads, each on their own stretch, turning back at its ends.
   const paths: Lane[] = [];
   const walkers: Walker[] = [];
   for (const r of ground) {
     if (r.w > 16) continue;
     for (const run of runsWithin(r.line, centre, Math.min(radius, 230))) {
       for (const side of [1, -1]) {
-        const p = makeLane(run, side * (r.w / 2 + 1.1), 0, r.w);
+        const p = makeLane(run, side * (r.w / 2 + 0.9), 0, r.w);
         if (p.length < 25) continue;
         const idx = paths.push(p) - 1, n = Math.floor(p.length / 60 + rnd(idx, 11));
         for (let j = 0; j < n; j++) walkers.push({ lane: idx, s0: rnd(idx, j + 20) * 2 * p.length, speed: (rnd(j, idx) < 0.5 ? 1 : -1) * (1.05 + 0.4 * rnd(idx + 9, j)), tint: Math.floor(rnd(j + 3, idx) * 1000) });

@@ -95,7 +95,7 @@ describe("people", () => {
     expect(s.walkers.length).toBeGreaterThan(0);
     for (const w of s.walkers) for (let t = 0; t < 600; t += 7) {
       const p = walkerAt(s, w, t);
-      expect(Math.abs(p.y)).toBeCloseTo(8 / 2 + 1.1, 5);
+      expect(Math.abs(p.y)).toBeCloseTo(8 / 2 + 0.9, 5);
       expect(Math.abs(p.x)).toBeLessThanOrEqual(200);
     }
   });

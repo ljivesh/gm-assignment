@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { pointInRing, ringArea, type Pt, type Ring, type Shape } from "../core/geom";
 import type { SiteBuilding, SiteRoad } from "./site";
+import { boxCorners, roofFor } from "./roofs";
 import { nearestRoad } from "./street";
 import { THEME } from "./theme";
 
@@ -18,7 +19,8 @@ function toShapes(shape: Shape): THREE.Shape[] {
   rings.forEach((r, i) => { if (Math.sign(areas[i]) === outerSign) outers.push({ ring: r, s: new THREE.Shape(v2(r)) }); });
   rings.forEach((r, i) => {
     if (Math.sign(areas[i]) === outerSign) return;
-    const host = outers.find((o) => pointInRing(r[0], o.ring));
+    // A hole belongs to the smallest outline round it: a thin rim round a courtyard has an outline inside an outline.
+    const host = outers.filter((o) => pointInRing(r[0], o.ring)).sort((p, q) => Math.abs(ringArea(p.ring)) - Math.abs(ringArea(q.ring)))[0];
     if (host) host.s.holes.push(new THREE.Path(v2(r)));
   });
   return outers.map((o) => o.s);
@@ -124,26 +126,64 @@ const ROOF = new THREE.Color(THEME.scene.roof), WHITE = new THREE.Color("#ffffff
 /** A building keeps the same colour every time: it is picked from where the building stands. */
 const wallOf = (b: SiteBuilding) => WALLS[Math.abs(Math.round(b.cx * 3.1 + b.cy * 7.3)) % WALLS.length];
 
+const TILES = THEME.scene.tiles.map((c) => new THREE.Color(c));
+const CLUTTER = { core: new THREE.Color(THEME.scene.roofCore), tank: new THREE.Color(THEME.scene.roofTank), unit: new THREE.Color(THEME.scene.roofUnit) };
+
 /**
  * All surrounding buildings as two meshes: walls, with texture coordinates for a window grid, and roofs.
- * Buildings whose height is a guess are drawn paler.
+ * Footprints and heights are the mapped ones. On top of that, small houses get a hipped roof within their height,
+ * flat roofs sit a little below the wall top so the wall reads as a parapet, and carry a stair core, tanks and
+ * air-conditioning units; towers end in a plant enclosure. Buildings whose height is a guess are drawn paler.
  */
 export function buildingsGeometry(list: SiteBuilding[], bay: number, storey = 3.5): { walls: THREE.BufferGeometry; roofs: THREE.BufferGeometry } {
   const wall = { pos: [] as number[], col: [] as number[], uv: [] as number[] };
   const roof = { pos: [] as number[], col: [] as number[] };
+  const tri = (c: THREE.Color, ...v: number[]) => { roof.pos.push(...v); for (let k = 0; k < v.length / 3; k++) roof.col.push(c.r, c.g, c.b); };
+  const quad = (c: THREE.Color, a: Pt, b: Pt, z0: number, z1: number) => tri(c, a.x, z0, -a.y, b.x, z0, -b.y, b.x, z1, -b.y, a.x, z0, -a.y, b.x, z1, -b.y, a.x, z1, -a.y);
+  const cap = (c: THREE.Color, r: Ring, z: number) => { for (const t of THREE.ShapeUtils.triangulateShape(v2(r), [])) for (const k of t) tri(c, r[k].x, z, -r[k].y); };
   for (const b of list) {
     // A guessed height is shown by a paler building, whatever its colour.
-    const r = b.ring, h = b.h, c = b.guessed ? wallOf(b).clone().lerp(WHITE, 0.6) : wallOf(b);
-    const top = c.clone().lerp(b.guessed ? WHITE : ROOF, 0.55);
-    const tris = THREE.ShapeUtils.triangulateShape(v2(r), []);
-    for (const t of tris) for (const k of t) { roof.pos.push(r[k].x, h, -r[k].y); roof.col.push(top.r, top.g, top.b); }
-    const v = Math.max(1, Math.round(h / storey));
+    const r = b.ring, h = b.h, pale = (c: THREE.Color, f = 0.6) => (b.guessed ? c.clone().lerp(WHITE, f) : c);
+    const c = pale(wallOf(b)), base = c.clone().multiplyScalar(0.86), top = pale(wallOf(b).clone().lerp(ROOF, 0.55), 0.45);
+    const plan = roofFor(r, h);
+    const wallTop = plan.kind === "pitched" ? plan.eave : h;
+    if (plan.kind === "pitched") {
+      const tile = pale(TILES[plan.tile % TILES.length], 0.4), [ra, rb] = plan.ridge;
+      const onRidge = (p: Pt): Pt => {
+        const dx = rb.x - ra.x, dy = rb.y - ra.y, l2 = dx * dx + dy * dy;
+        const t = l2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((p.x - ra.x) * dx + (p.y - ra.y) * dy) / l2));
+        return { x: ra.x + dx * t, y: ra.y + dy * t };
+      };
+      for (let i = 0; i < r.length; i++) {
+        const p = r[i], q = r[(i + 1) % r.length], rp = onRidge(p), rq = onRidge(q);
+        tri(tile, p.x, plan.eave, -p.y, q.x, plan.eave, -q.y, rq.x, plan.top, -rq.y);
+        if (Math.hypot(rp.x - rq.x, rp.y - rq.y) > 0.01) tri(tile, p.x, plan.eave, -p.y, rq.x, plan.top, -rq.y, rp.x, plan.top, -rp.y);
+      }
+    } else {
+      cap(top, r, plan.deck);
+      for (const box of plan.boxes) {
+        const k = boxCorners(box), cc = pale(CLUTTER[box.kind], 0.35);
+        for (let i = 0; i < 4; i++) quad(cc, k[i], k[(i + 1) % 4], plan.deck, plan.deck + box.h);
+        cap(cc, k, plan.deck + box.h);
+      }
+      if (plan.crown) {
+        const cc = c.clone().multiplyScalar(0.9), cr = plan.crown;
+        for (let i = 0; i < cr.length; i++) quad(cc, cr[i], cr[(i + 1) % cr.length], plan.deck, h + 2.6);
+        cap(top, cr, h + 2.6);
+      }
+    }
+    // The ground floor is a shade darker than the floors above, so a street of buildings has a base to it.
+    const g = wallTop > storey * 1.6 ? storey : 0;
+    const v = Math.max(1, Math.round(wallTop / storey));
     for (let i = 0; i < r.length; i++) {
       const p = r[i], q = r[(i + 1) % r.length];
       const u = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.y - p.y) / bay));
-      wall.pos.push(p.x, 0, -p.y, q.x, 0, -q.y, q.x, h, -q.y, p.x, 0, -p.y, q.x, h, -q.y, p.x, h, -p.y);
-      wall.uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v);
-      for (let k = 0; k < 6; k++) wall.col.push(c.r, c.g, c.b);
+      const band = (z0: number, z1: number, v0: number, v1: number, cc: THREE.Color) => {
+        wall.pos.push(p.x, z0, -p.y, q.x, z0, -q.y, q.x, z1, -q.y, p.x, z0, -p.y, q.x, z1, -q.y, p.x, z1, -p.y);
+        wall.uv.push(0, v0, u, v0, u, v1, 0, v0, u, v1, 0, v1);
+        for (let k = 0; k < 6; k++) wall.col.push(cc.r, cc.g, cc.b);
+      };
+      if (g) { band(0, g, 0, 1, base); band(g, wallTop, 1, v, c); } else band(0, wallTop, 0, v, c);
     }
   }
   const make = (m: { pos: number[]; col: number[]; uv?: number[] }) => {

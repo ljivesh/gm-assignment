@@ -47,6 +47,9 @@
   --scene-ground: #eceae5;
   --scene-market: #e8dcc6;
   --scene-works: #d6c7ae;
+  --scene-land-homes: #ebe3d3;
+  --scene-land-business: #dde2ea;
+  --scene-land-civic: #e6dde9;
 }
 
 @theme inline {
@@ -83,6 +86,9 @@
   --color-scene-ground: var(--scene-ground);
   --color-scene-market: var(--scene-market);
   --color-scene-works: var(--scene-works);
+  --color-scene-land-homes: var(--scene-land-homes);
+  --color-scene-land-business: var(--scene-land-business);
+  --color-scene-land-civic: var(--scene-land-civic);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;

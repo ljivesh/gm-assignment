@@ -3,7 +3,7 @@ import { greenShare, type Site, type SiteGreen } from "./site";
 import type { Ring } from "../core/geom";
 
 const square = (x: number, y: number, s: number): Ring => [{ x, y }, { x: x + s, y }, { x: x + s, y: y + s }, { x, y: y + s }];
-const site = (green: SiteGreen[] | null): Site => ({ id: "t", zone: [], buildings: [], roads: [], stations: [], green, trees: [], signals: [], crossings: [], paved: [] });
+const site = (green: SiteGreen[] | null): Site => ({ id: "t", zone: [], buildings: [], roads: [], stations: [], green, trees: [], signals: [], crossings: [], paved: [], land: [] });
 const g = (ring: Ring, kind: SiteGreen["kind"] = "green"): SiteGreen => ({ ring, kind, wooded: false });
 const plot = square(-10, -10, 20); // centred on the origin
 const circle = Math.PI * 500 * 500;

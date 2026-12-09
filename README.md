@@ -26,7 +26,7 @@ npm run build    # renders WRITEUP.md, type-checks, builds to dist/
 | `src/app/` | Map, 3D scene, guided steps and workspace panels |
 | `DESIGN.md` | The design language: colours, type, spacing, icons, components |
 | `src/index.css`, `src/app/theme.ts` | The two places that mirror the design tokens |
-| `scripts/bake-site.mjs` | Downloads OpenStreetMap surroundings per ย.9 block into `public/data/site/`. `--green` adds parks, gardens, grass, water, pitches and trees to blocks already baked; `--street` adds mapped traffic signals and pedestrian crossings; `--paved` adds mapped car parks, marketplaces, construction or cleared sites, and orchards |
+| `scripts/bake-site.mjs` | Downloads OpenStreetMap surroundings per ย.9 block into `public/data/site/`. `--green` adds parks, gardens, grass, water, pitches and trees to blocks already baked; `--street` adds mapped traffic signals and pedestrian crossings; `--paved` adds mapped car parks, marketplaces, construction or cleared sites, orchards, and land use (homes, business, civic grounds) |
 | `data/zones/` | ย.9 block outlines with the checks run on them |
 
 ## Sources

@@ -73,13 +73,16 @@ const pavedMode = process.argv.includes("--paved");
 async function bakePaved(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
   if (!existsSync(file)) return console.error(id, "has no baked file; run the full bake first");
   const site = JSON.parse(readFileSync(file, "utf8"));
-  if (!only.length && site.pavedV === 2) return;
+  if (!only.length && site.pavedV === 3) return;
   const dLat = MARGIN_M / 110574, dLon = MARGIN_M / (111320 * cos0);
   const bb = `${lat0 - dLat},${lon0 - dLon},${lat1 + dLat},${lon1 + dLon}`;
   await new Promise((r) => setTimeout(r, 4000));
   let els;
-  try { els = await overpass(`[out:json][timeout:90];(way["amenity"~"^(parking|marketplace)$"](${bb});relation["amenity"~"^(parking|marketplace)$"](${bb});way["landuse"~"^(construction|brownfield|orchard)$"](${bb});relation["landuse"~"^(construction|brownfield|orchard)$"](${bb}););out tags geom;`); } catch (e) { return console.error(id, "paved failed:", String(e).slice(0, 80)); }
+  try { els = await overpass(`[out:json][timeout:90];(way["amenity"~"^(parking|marketplace)$"](${bb});relation["amenity"~"^(parking|marketplace)$"](${bb});way["landuse"~"^(construction|brownfield|orchard|residential|commercial|retail|industrial|institutional|education|religious)$"](${bb});relation["landuse"~"^(construction|brownfield|orchard|residential|commercial|retail|industrial|institutional|education|religious)$"](${bb});way["amenity"~"^(school|university|college|hospital|community_centre|place_of_worship)$"][!"building"](${bb});relation["amenity"~"^(school|university|college|hospital|community_centre|place_of_worship)$"][!"building"](${bb}););out tags geom;`); } catch (e) { return console.error(id, "paved failed:", String(e).slice(0, 80)); }
   const q = (v) => Math.round(v * 10);
+  // 0 car park, 1 market, 2 construction or cleared site, 3 orchard; then land use, which says who uses the ground, not what covers it: 4 homes, 5 business, 6 civic.
+  const kindOf = (t) => t.amenity === "marketplace" ? 1 : t.amenity === "parking" ? 0 : t.landuse === "orchard" ? 3 : t.landuse === "construction" || t.landuse === "brownfield" ? 2
+    : t.landuse === "residential" ? 4 : ["commercial", "retail", "industrial"].includes(t.landuse) ? 5 : 6;
   const paved = [];
   for (const e of els) {
     const t = e.tags || {};
@@ -92,11 +95,11 @@ async function bakePaved(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
       let a = 0;
       for (let k = 0; k < pts.length - 1; k++) a += pts[k][0] * pts[k + 1][1] - pts[k + 1][0] * pts[k][1];
       if (Math.abs(a) / 2 < 20) continue;
-      paved.push({ p: pts.slice(0, -1).flatMap(([x, y]) => [q(x), q(y)]), k: t.amenity === "marketplace" ? 1 : t.amenity === "parking" ? 0 : t.landuse === "orchard" ? 3 : 2 });
+      paved.push({ p: pts.slice(0, -1).flatMap(([x, y]) => [q(x), q(y)]), k: kindOf(t) });
     }
   }
-  writeFileSync(file, JSON.stringify({ ...site, paved, pavedV: 2 }));
-  console.log(id, "car parks", paved.filter((p) => p.k === 0).length, "markets", paved.filter((p) => p.k === 1).length, "works", paved.filter((p) => p.k === 2).length, "orchards", paved.filter((p) => p.k === 3).length);
+  writeFileSync(file, JSON.stringify({ ...site, paved, pavedV: 3 }));
+  console.log(id, "car parks", paved.filter((p) => p.k === 0).length, "markets", paved.filter((p) => p.k === 1).length, "works", paved.filter((p) => p.k === 2).length, "orchards", paved.filter((p) => p.k === 3).length, "land use", paved.filter((p) => p.k > 3).length);
 }
 
 async function bakeStreet(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {

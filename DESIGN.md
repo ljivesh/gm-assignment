@@ -55,6 +55,9 @@ colors:
     parking: "#d2d3d4"
     market: "#e8dcc6"
     works: "#d6c7ae"
+    land-homes: "#ebe3d3"
+    land-business: "#dde2ea"
+    land-civic: "#e6dde9"
     timber: "#cdb08a"
     pool: "#6fc3dc"
     solar: "#34425a"
@@ -232,7 +235,7 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
 | Selected design | | Walls in the building type's colour (`scene.use-condo`, `use-hotel`, `use-office`, `use-retail`), with glazing, trim, roof and outline derived from it as darker and lighter tints |
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
-| Paved ground | | `scene.pavement` strips beside public roads (1.8 m, an assumption), `scene.parking`, `scene.market` and `scene.works` (construction or cleared sites) where mapped. Mapped orchards are drawn as green with trees. Bare `scene.ground` means nothing is mapped there |
+| Paved ground | | `scene.pavement` strips beside public roads (1.8 m, an assumption), `scene.parking`, `scene.market` and `scene.works` (construction or cleared sites) where mapped. Mapped orchards are drawn as green with trees. Under all of these, mapped land use shows as three faint tints (`scene.land-homes`, `scene.land-business`, `scene.land-civic`): they say who uses the ground, not what covers it, so they stay faint and never carry detail. Bare `scene.ground` means nothing is mapped there |
 | Roofs of neighbours | | Tile reds and greys on small houses; on flat roofs `scene.roof-core`, `scene.roof-tank`, `scene.roof-unit` |
 | Roof of the design | | `scene.timber` deck and `scene.pool` (condo, hotel), `scene.solar` panels (office), white bay lines (retail) |
 | Street life | | Cars, taxis, vans and delivery trucks are ready-made low-poly models in their own paint (Kenney, CC0); trees are models from the same author, recoloured to `scene.tree` and `scene.trunk`. Until the models load, and for motorcycles, plain boxes in muted paints with `scene.vehicle-glass` stand in; people in five muted tones; signal poles `scene.pole` with `scene.lamp-*` lamps; zebra crossings in `scene.marking` |

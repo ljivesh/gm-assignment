@@ -54,6 +54,10 @@ export const THEME = {
     market: "#e8dcc6",
     /** Construction and cleared sites: bare earth. */
     works: "#d6c7ae",
+    /** Land use, as mapped: faint tints for ground used for homes, business, or civic and institutional grounds. */
+    landHomes: "#ebe3d3",
+    landBusiness: "#dde2ea",
+    landCivic: "#e6dde9",
     /** Street life. Until the vehicle models load, boxes in these muted paints stand in; the pink and the yellow-green are Bangkok taxis. */
     vehicles: ["#f4f4f1", "#cfd2d6", "#8d9299", "#4b4f55", "#e795ad", "#d9c64f", "#7d8fa6"],
     trucks: ["#e9e7e1", "#5a86c4"],

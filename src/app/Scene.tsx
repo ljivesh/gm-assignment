@@ -65,6 +65,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       green: (site.green ?? []).filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS)),
       trees: site.trees.filter((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS),
       paved: site.paved.filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS)),
+      land: site.land.filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS * 1.5)),
     };
   }, [site, cellX, cellY]);
   // Buildings standing on the plot are cleared: the study assumes a redeveloped site.
@@ -83,6 +84,11 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   const parking = useDisposable(() => lot("parking"), [near]);
   const market = useDisposable(() => lot("market"), [near]);
   const works = useDisposable(() => lot("works"), [near]);
+  // Land use sits lowest of all: a faint tint that says whose ground this is, under anything known to cover it.
+  const use = (kind: "homes" | "business" | "civic") => flatShape(unionShapes(near.land.filter((g) => g.kind === kind).map((g) => orient(g.ring))), 0.02);
+  const homes = useDisposable(() => use("homes"), [near]);
+  const business = useDisposable(() => use("business"), [near]);
+  const civic = useDisposable(() => use("civic"), [near]);
   const elevated = useDisposable(() => roadsGeometry(near.elevated, 11), [near]);
   const marks = useDisposable(() => {
     const cx = cellX * 120, cy = cellY * 120;
@@ -106,6 +112,9 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} {...back(6)} /></mesh>}
       {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} {...back(5)} /></mesh>}
       {parking && <mesh geometry={parking} receiveShadow><meshStandardMaterial color={C.parking} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
+      {homes && <mesh geometry={homes} receiveShadow><meshStandardMaterial color={C.landHomes} roughness={1} side={THREE.DoubleSide} {...back(8.6)} /></mesh>}
+      {business && <mesh geometry={business} receiveShadow><meshStandardMaterial color={C.landBusiness} roughness={1} side={THREE.DoubleSide} {...back(8.3)} /></mesh>}
+      {civic && <mesh geometry={civic} receiveShadow><meshStandardMaterial color={C.landCivic} roughness={1} side={THREE.DoubleSide} {...back(8)} /></mesh>}
       {works && <mesh geometry={works} receiveShadow><meshStandardMaterial color={C.works} roughness={1} side={THREE.DoubleSide} {...back(6)} /></mesh>}
       {market && <mesh geometry={market} receiveShadow><meshStandardMaterial color={C.market} roughness={1} side={THREE.DoubleSide} {...back(5)} /></mesh>}
       <mesh geometry={pavement} receiveShadow><meshStandardMaterial color={C.pavement} roughness={1} side={THREE.DoubleSide} {...back(4)} /></mesh>

@@ -253,6 +253,81 @@ export function roadsGeometry(roads: SiteRoad[], y: number): THREE.BufferGeometr
   return g;
 }
 
+/**
+ * Elevated roads as a bridge: a deck with thickness and parapets, on piers, coming down to the ground as a ramp
+ * where the mapped bridge ends on a ground road. The map gives the line and that it is a bridge; the deck height,
+ * ramp length and piers are illustration.
+ */
+export function flyoverGeometry(roads: SiteRoad[], ground: SiteRoad[], H: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const T = 1.3, PARAPET = 1, RAMP = 80, STEP = 8, PIER = 30;
+  const key = (p: Pt) => `${Math.round(p.x * 2)},${Math.round(p.y * 2)}`;
+  const onGround = new Set<string>();
+  for (const r of ground) for (const q of r.line) onGround.add(key(q));
+  const onBridge = new Map<string, number>();
+  for (const r of roads) for (const k of new Set(r.line.map(key))) onBridge.set(k, (onBridge.get(k) ?? 0) + 1);
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const r of roads) {
+    // Short steps along the line, so a ramp slopes and a bend stays smooth.
+    const pts: Pt[] = [];
+    for (let i = 0; i < r.line.length - 1; i++) {
+      const a = r.line[i], b = r.line[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / STEP));
+      for (let k = i ? 1 : 0; k <= n; k++) pts.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+    }
+    if (pts.length < 2) continue;
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const L = dist[dist.length - 1];
+    if (L < 0.5) continue;
+    const lands = (q: Pt) => onGround.has(key(q)) && (onBridge.get(key(q)) ?? 0) <= 1;
+    const down0 = lands(r.line[0]), down1 = lands(r.line[r.line.length - 1]);
+    const ramp = Math.min(RAMP, down0 && down1 ? L / 2 : L);
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    // A short bridge with both ends on the ground (over a canal) barely rises; only a long one reaches full height.
+    const peak = down0 || down1 ? Math.min(H, ramp * 0.12) : H;
+    const height = (d: number) => peak * Math.min(down0 ? ease(Math.min(1, d / ramp)) : 1, down1 ? ease(Math.min(1, (L - d) / ramp)) : 1);
+    const hw = r.w / 2;
+    const left: number[][] = [], right: number[][] = [], hs: number[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
+      left.push([pts[i].x + nx * hw, pts[i].y + ny * hw]);
+      right.push([pts[i].x - nx * hw, pts[i].y - ny * hw]);
+      hs.push(height(dist[i]));
+    }
+    const at = (q: number[], y: number) => [q[0], y, -q[1]];
+    // Under 2.5 m there is no room beneath: the ramp is solid down to the ground.
+    const under = (h: number) => (h - T < 2.5 ? 0 : h - T);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const j = i + 1, hi = hs[i] + 0.06, hj = hs[j] + 0.06;
+      quad(at(left[i], hi), at(right[i], hi), at(right[j], hj), at(left[j], hj));
+      if (under(hi) > 0 || under(hj) > 0) quad(at(left[i], under(hi)), at(right[i], under(hi)), at(right[j], under(hj)), at(left[j], under(hj)));
+      for (const side of [left, right]) quad(at(side[i], under(hi)), at(side[j], under(hj)), at(side[j], hj + PARAPET), at(side[i], hi + PARAPET));
+    }
+    for (const i of [0, pts.length - 1]) if (hs[i] > 0.5) quad(at(left[i], under(hs[i])), at(right[i], under(hs[i])), at(right[i], hs[i]), at(left[i], hs[i]));
+    // Piers under the open part of the deck.
+    for (let d = PIER / 2; d < L; d += PIER) {
+      const h = height(d);
+      if (under(h) <= 0) continue;
+      let i = 1;
+      while (i < pts.length - 1 && dist[i] < d) i++;
+      const t = (d - dist[i - 1]) / (dist[i] - dist[i - 1] || 1);
+      const cx = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, cy = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t;
+      const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) || 1;
+      const ux = (pts[i].x - pts[i - 1].x) / l, uy = (pts[i].y - pts[i - 1].y) / l;
+      const a = 0.9, b = Math.min(hw * 0.45, 2.2), top = under(h);
+      const c = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([f, g]) => [cx + ux * f - uy * g, cy + uy * f + ux * g]);
+      for (let k = 0; k < 4; k++) quad(at(c[k], 0), at(c[(k + 1) % 4], 0), at(c[(k + 1) % 4], top), at(c[k], top));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Zebra crossings: white stripes laid across the full width of the road nearest each crossing point. */
 export function zebraGeometry(crossings: Pt[], roads: SiteRoad[], y: number): THREE.BufferGeometry {
   const pos: number[] = [];

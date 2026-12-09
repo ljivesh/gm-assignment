@@ -44,6 +44,7 @@ Where a rule leaves room, the tool takes the reading below. Each one changes the
 - Roof shapes, roof equipment and ground-floor bands on surrounding buildings.
 - Vehicles, people and the shapes of trees.
 - Pavements beside roads (drawn 1.8 m wide).
+- The height, ramps and piers of elevated roads. The map gives their line and that they are bridges, nothing more.
 - Detail on the design itself. It is cut inside the checked outline and below the checked height, so it cannot break a rule the checklist passed.
 
 Bare ground in the 3D view means nothing is mapped there. It does not mean the land is vacant. Faint ground tints show mapped land use: who uses the land, not what covers it.

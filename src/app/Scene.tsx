@@ -10,7 +10,7 @@ import { centroid, inset, orient, pointInRing, shapeArea, subtract, unionShapes,
 import { detailFor, type Part } from "./detail";
 import { grounds, scatter } from "./landscape";
 import { BAY, facade, type FacadeKind } from "./facades";
-import { buildingsGeometry, facadeWalls, flatShape, mergePrisms, outlines, roadMarkings, roadsGeometry, roofCaps, shell } from "./meshes";
+import { buildingsGeometry, facadeWalls, flatShape, mergePrisms, outlines, roadMarkings, flyoverGeometry, roadsGeometry, roofCaps, shell } from "./meshes";
 import { designColours, THEME } from "./theme";
 import { sunPosition } from "../core/sun";
 import { useSun } from "./sunStore";
@@ -91,7 +91,7 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   const homes = useDisposable(() => use("homes"), [near]);
   const business = useDisposable(() => use("business"), [near]);
   const civic = useDisposable(() => use("civic"), [near]);
-  const elevated = useDisposable(() => roadsGeometry(near.elevated, 11), [near]);
+  const elevated = useDisposable(() => flyoverGeometry(near.elevated, near.ground, 9), [near]);
   const marks = useDisposable(() => {
     const cx = cellX * 120, cy = cellY * 120;
     return roadMarkings(near.ground.filter((r) => r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < 300)), 0.06);

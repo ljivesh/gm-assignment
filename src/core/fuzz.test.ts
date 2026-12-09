@@ -29,8 +29,10 @@ function randomCase(r: () => number) {
   const widths = [0.5, 3, 4, 5.9, 6, 8, 9.99, 10, 12, 16, 18, 20, 20.01, 30, 60, 200];
   const edges: EdgeSpec[] = plot.map(() => ({ road: r() < 0.35, width: widths[Math.floor(r() * widths.length)] }));
   if (r() < 0.9 && !edges.some((e) => e.road)) edges[Math.floor(r() * edges.length)].road = true;
+  const floorHeight = [2.4, 3, 3.2, 4, 5.75, 6][Math.floor(r() * 6)];
   return {
-    plot, edges, use: USES[Math.floor(r() * 4)], floorHeight: [2.4, 3, 3.2, 4, 5.75, 6][Math.floor(r() * 6)], nearStation: r() < 0.3,
+    plot, edges, use: USES[Math.floor(r() * 4)], floorHeight, nearStation: r() < 0.3,
+    groundHeight: r() < 0.5 ? undefined : floorHeight + Math.round(r() * 20) / 10,
     show: { setbacks: r() < 0.8, height: r() < 0.8 },
   };
 }

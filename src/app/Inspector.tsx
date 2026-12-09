@@ -63,6 +63,20 @@ export default function Inspector({ result, design, notice, onFix }: {
               <Stat key={k} label={k} value={v} />
             ))}
           </div>
+          <div className="mt-3 rounded-md bg-muted p-3">
+            <div className="flex items-center justify-between">
+              <span className="type-label text-muted-foreground">Estimates</span>
+              <span className="type-caption text-muted-foreground">from assumptions, not rules</span>
+            </div>
+            <dl className="num mt-2 space-y-1">
+              {design.programme.map((f) => (
+                <div key={f.label} className="flex items-baseline justify-between gap-3">
+                  <dt>{f.label}</dt>
+                  <dd className="text-right"><span className="font-semibold">{f.value}</span> <span className="type-caption text-muted-foreground">{f.note}</span></dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </div>
       )}
 
@@ -134,6 +148,12 @@ export default function Inspector({ result, design, notice, onFix }: {
                 </div>
               ))}
             </dl>
+            <div className="border-t px-4 py-3">
+              <h3 className="type-label text-muted-foreground">Assumptions, not rules</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
+                {result.assumptions.map((a) => <li key={a}>{a}</li>)}
+              </ul>
+            </div>
           </TabsContent>
         </Tabs>
       )}

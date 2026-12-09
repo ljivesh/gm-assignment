@@ -79,7 +79,10 @@ export default function LeftPanel(p: Props) {
                   <span className="font-medium">{d.name}</span>
                   <Badge variant="outline" className={d.passes ? "border-ok/50 text-ok-ink" : "border-destructive/50 text-destructive"}>{d.passes ? "Passes" : "Fails"}</Badge>
                 </div>
-                <div className="type-figure mt-1">{n0(d.gfa)} m²</div>
+                <div className="mt-1 flex items-baseline justify-between gap-2">
+                  <span className="type-figure">{n0(d.gfa)} m²</span>
+                  <span className="num truncate type-caption text-muted-foreground">{d.headline}</span>
+                </div>
                 <div className="num mt-1 type-caption text-muted-foreground">{d.floors.length} {d.floors.length === 1 ? "floor" : "floors"} · {n1(d.height)} m · FAR {d.far.toFixed(2)} · {Math.round((d.openArea / r.plotArea) * 100)}% open</div>
               </button>
             );

@@ -15,6 +15,7 @@ import Scene from "./app/Scene";
 import StepFlow from "./app/StepFlow";
 import TopBar, { type Step } from "./app/TopBar";
 import { loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
+import { PROFILES } from "./core/programme";
 import { decode, encode, EXAMPLE, type Study } from "./app/state";
 
 const DEFAULT_WIDTH = 10;
@@ -88,7 +89,7 @@ export default function App() {
     if (status !== "ready") return null;
     return analyse({
       plot, edges: edges.map((e) => ({ road: e.road, width: e.width, name: e.name })), use: study.use,
-      floorHeight: study.floorHeight, nearStation, show: { setbacks: show.setbacks, height: show.height },
+      floorHeight: study.floorHeight, groundHeight: Math.max(PROFILES[study.use].groundHeight, study.floorHeight), nearStation, show: { setbacks: show.setbacks, height: show.height },
     });
   }, [status, plot, edges, study.use, study.floorHeight, nearStation, show.setbacks, show.height]);
 
@@ -147,7 +148,8 @@ export default function App() {
   const loadExample = () => { setDrawing(false); setStudy(EXAMPLE); setDesignId(null); setStep("results"); setMainView("3d"); setFocusKey((k) => k + 1); };
   const inputs = {
     edges, station, nearStation, stationManual: study.station !== null, use: study.use, floorHeight: study.floorHeight,
-    onUse: (use: UseType) => setStudy((s) => ({ ...s, use })),
+    // A new type brings its usual floor height, unless the height was typed in by hand.
+    onUse: (use: UseType) => setStudy((s) => ({ ...s, use, floorHeight: s.floorHeight === PROFILES[s.use].floorHeight ? PROFILES[use].floorHeight : s.floorHeight })),
     onFloorHeight: (floorHeight: number) => setStudy((s) => ({ ...s, floorHeight })),
     onWidth: (i: number, w: number) => setChoice(i, { road: true, width: w }),
     onResetEdge: (i: number) => setChoice(i, null),

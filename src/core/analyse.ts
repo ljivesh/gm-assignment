@@ -11,6 +11,9 @@ import {
   shrinkToArea,
   stripNear,
   bandAlong,
+  courtyard,
+  courtyardToArea,
+  slabWithin,
   subtract,
   unionShapes,
   type Pt,
@@ -35,6 +38,7 @@ import {
   Y9,
   type UseType,
 } from "./rules";
+import { assumptions, figures, PROFILES, type Figure } from "./programme";
 
 export type EdgeSpec = { road: boolean; width: number; name?: string };
 
@@ -45,6 +49,8 @@ export type Input = {
   use: UseType;
   /** Floor-to-floor height in metres. */
   floorHeight: number;
+  /** Height of the ground floor. Defaults to the floor-to-floor height. */
+  groundHeight?: number;
   /** A rail station lies within 500 m. */
   nearStation: boolean;
   /** Which rules shape the displayed allowed space. Designs always obey all of them. */
@@ -63,12 +69,18 @@ export type Design = {
   name: string;
   blurb: string;
   tier: Tier;
+  /** The kind of shape, which decides how it is drawn. */
+  form: "block" | "court" | "slab" | "tower" | "stepped" | "podium";
+  use: UseType;
   floors: Floor[];
   gfa: number;
   footprint: number;
   openArea: number;
   far: number;
   height: number;
+  /** Rough yield for the building type. These rest on assumptions, not on the rules. */
+  headline: string;
+  programme: Figure[];
   checks: Check[];
   passes: boolean;
 };
@@ -82,12 +94,15 @@ export type Result = {
   widestRoad: number;
   tall: { ok: boolean; reason: string };
   rules: RuleRow[];
+  /** Planning assumptions behind the designs that are not rules. */
+  assumptions: string[];
   envelope: { low: Slice[]; tall: Slice[] };
   designs: Design[];
 };
 
 const MIN_PLATE = 40; // m2: below this a floor is not a usable building
 const MAX_FLOORS = 90;
+const TOWER_FLOORS = 60; // a straight tower or a bar on a podium is not drawn taller than this
 const ENVELOPE_TOP = 160; // m: the allowed space is drawn up to here
 const TOL = 0.005;
 
@@ -95,6 +110,12 @@ const TOL = 0.005;
  * Floor areas are counted in tenths of a square metre so the schedule adds up exactly as printed. A plate is rounded
  * to the nearest tenth but never above the limit it was sized to.
  */
+/** Rings of one shape turned so the largest runs counter-clockwise, holes staying opposite to it. */
+const sameWinding = (s: Shape): Shape => {
+  const big = s.reduce((a, r) => (Math.abs(ringArea(r)) > Math.abs(a) ? ringArea(r) : a), 0);
+  return big < 0 ? s.map((r) => [...r].reverse()) : s;
+};
+
 const claim = (a: number, cap = Infinity) => Math.min(Math.round(a * 10) / 10, Math.floor(cap * 10 + 1e-6) / 10);
 
 const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -124,11 +145,15 @@ export function analyse(input: Input): Result {
 
 function analyseLocal(input: Input): Result {
   const { use, floorHeight: fh, nearStation } = input;
+  const gh = input.groundHeight !== undefined && input.groundHeight >= fh && input.groundHeight <= 8 ? input.groundHeight : fh;
+  /** Height of the top and the underside of floor k, counted from 1. */
+  const top = (k: number) => gh + (k - 1) * fh;
+  const base = (k: number) => (k <= 1 ? 0 : top(k - 1));
   const show = input.show ?? { setbacks: true, height: true };
   const n = input.plot.length;
   const empty: Result = {
     ok: false, problems: [], plotArea: 0, maxFloorArea: 0, frontage: 0, widestRoad: 0,
-    tall: { ok: false, reason: "" }, rules: [], envelope: { low: [], tall: [] }, designs: [],
+    tall: { ok: false, reason: "" }, rules: [], assumptions: [], envelope: { low: [], tall: [] }, designs: [],
   };
 
   if (n < 3) return { ...empty, problems: ["Draw at least three corners to make a plot."] };
@@ -210,6 +235,7 @@ function analyseLocal(input: Input): Result {
   const envelope = { low: sliceUp(false, TALL_HEIGHT), tall: tall.ok ? sliceUp(true, ENVELOPE_TOP) : [] };
 
   // ---- designs --------------------------------------------------------------------------------
+  const profile = PROFILES[use];
   const openShare = openSpaceShare(use);
   const cond = sizeCondition(use, widestRoad, nearStation);
   const useCap = cond ? cond.cap : Infinity;
@@ -217,75 +243,150 @@ function analyseLocal(input: Input): Result {
   const plateCap = (floors: number, gfaCap: number, open: number) =>
     Math.min(plotArea * (1 - open), gfaCap / floors, plotArea / (1 + Y9.osr * floors));
 
-  const finish = (id: string, name: string, blurb: string, tier: Tier, floors: Floor[]): Design => {
+  /** How a plate is cut from the allowed region: all of it, one bar of a set depth, or a ring round a courtyard. */
+  type Form = { kind: "full" } | { kind: "slab" | "court"; depth: number };
+  const FULL: Form = { kind: "full" };
+  const mainRoad = roads.reduce((a, b) => (b.width > a.width || (b.width === a.width && edgeLen(b.i) > edgeLen(a.i)) ? b : a));
+  const shapedCache = new Map<string, Shape>();
+  const shaped = (isTall: boolean, z: number, form: Form): Shape => {
+    const raw = largestPiece(allowedAt(isTall, z));
+    if (form.kind === "full" || raw.length === 0) return raw;
+    const key = `${isTall ? 1 : 0}|${z.toFixed(3)}|${form.kind}|${form.depth}`;
+    let s = shapedCache.get(key);
+    if (!s) {
+      s = form.kind === "slab"
+        ? slabWithin(raw, seg(mainRoad.i)[0], seg(mainRoad.i)[1], form.depth)
+        : courtyard(raw, form.depth) ?? courtyard(raw, form.depth * 0.6) ?? raw;
+      shapedCache.set(key, s);
+    }
+    return s;
+  };
+
+  const finish = (id: string, name: string, blurb: string, tier: Tier, form: Design["form"], floors: Floor[]): Design => {
     const gfa = Math.round(floors.reduce((s, f) => s + f.area, 0) * 10) / 10;
-    const footprintArea = shapeArea(unionShapes(floors.flatMap((f) => f.shape.map(orient))));
+    // Rings keep their winding so a courtyard stays a hole: it is open to the sky and counts as open space.
+    const footprintArea = shapeArea(unionShapes(floors.flatMap((f) => sameWinding(f.shape))));
     const height = floors.length ? floors[floors.length - 1].z1 : 0;
+    const fig = figures(use, gfa, maxFloorArea);
     const d: Design = {
-      id, name, blurb, tier, floors, gfa, footprint: footprintArea, openArea: plotArea - footprintArea,
-      far: gfa / plotArea, height, checks: [], passes: false,
+      id, name, blurb, tier, form, use, floors, gfa, footprint: footprintArea, openArea: plotArea - footprintArea,
+      far: gfa / plotArea, height, headline: fig.headline, programme: fig.rows, checks: [], passes: false,
     };
     d.checks = checkDesign(d);
     d.passes = d.checks.every((c) => c.status !== "fail");
     return d;
   };
 
-  const uniform = (isTall: boolean, floors: number, gfaCap: number, open: number): Floor[] | null => {
-    const raw = largestPiece(allowedAt(isTall, floors * fh));
+  const stack = (count: number, plate: Shape, area: number, from = 0): Floor[] =>
+    Array.from({ length: count }, (_, k) => ({ level: from + k + 1, z0: base(from + k + 1), z1: top(from + k + 1), shape: plate, area }));
+
+  const uniform = (isTall: boolean, floors: number, gfaCap: number, open: number, form: Form = FULL, maxPlate = Infinity): Floor[] | null => {
+    const z = top(floors);
+    const raw = largestPiece(allowedAt(isTall, z));
     if (shapeArea(raw) < MIN_PLATE) return null;
-    const cap = plateCap(floors, gfaCap, open);
-    const plate = shrinkToArea(raw, cap);
+    const cap = Math.min(plateCap(floors, gfaCap, open), maxPlate);
+    let plate = shaped(isTall, z, form);
+    if (shapeArea(plate) > cap) {
+      const ring = plate.length > 1 && form.kind === "court" ? courtyardToArea(raw, form.depth, cap) : null;
+      plate = ring ?? shrinkToArea(plate.length > 1 ? raw : plate, cap);
+    }
     const area = claim(shapeArea(plate), cap);
     if (area < MIN_PLATE) return null;
-    return Array.from({ length: floors }, (_, k) => ({ level: k + 1, z0: k * fh, z1: (k + 1) * fh, shape: plate, area }));
+    return stack(floors, plate, area);
   };
   /**
    * Floor count that yields the most floor area for a uniform block. On a tie the tall tier takes the fewest floors
    * (the lowest building that uses the area); the low tier takes the most, which leaves more of the plot open.
    */
-  const bestUniform = (isTall: boolean, from: number, to: number, gfaCap: number, open: number, stopAtCap: boolean) => {
+  const bestUniform = (isTall: boolean, from: number, to: number, gfaCap: number, open: number, stopAtCap: boolean, form: Form = FULL, maxPlate = Infinity) => {
     let best = 0, bestG = 0;
     for (let k = from; k <= to; k++) {
-      const a = shapeArea(largestPiece(allowedAt(isTall, k * fh)));
+      const a = shapeArea(shaped(isTall, top(k), form));
       if (a < MIN_PLATE) break;
-      const g = k * Math.min(a, plateCap(k, gfaCap, open));
+      const g = k * Math.min(a, plateCap(k, gfaCap, open), maxPlate);
       if (g > bestG * 1.0005 || (!isTall && g >= bestG * 0.9995)) { bestG = Math.max(g, bestG); best = k; }
       if (stopAtCap && g >= gfaCap * 0.9995) break;
     }
     return best;
   };
+  const floorsText = (k: number) => `${k} ${k === 1 ? "floor" : "floors"}`;
 
   const designs: Design[] = [];
-  const lowFloorsMax = Math.max(1, Math.ceil(TALL_HEIGHT / fh - 1e-9) - 1); // top stays under 23 m
+  const lowFloorsMax = gh >= TALL_HEIGHT ? 0 : Math.floor((TALL_HEIGHT - gh - 1e-9) / fh) + 1; // top stays under 23 m
+  const nMin = lowFloorsMax + 1; // fewest floors that reach 23 m
   const lowCap = Math.min(maxFloorArea, useCap, XL_AREA - 1);
+  const lowBlock = (open: number, form: Form) => {
+    const k = bestUniform(false, 1, lowFloorsMax, lowCap, open, false, form);
+    return k ? uniform(false, k, lowCap, open, form) : null;
+  };
 
-  const nBlock = bestUniform(false, 1, lowFloorsMax, lowCap, openShare, false);
-  const block = nBlock ? uniform(false, nBlock, lowCap, openShare) : null;
+  // Low class, largest floor area: a ring round a courtyard where rooms need daylight and the plot is deep enough.
+  const block = lowBlock(openShare, profile.depth ? { kind: "court", depth: profile.depth } : FULL);
   if (block) {
-    designs.push(finish("midrise", "Mid-rise block", `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${nBlock} ${nBlock === 1 ? "floor" : "floors"}, ${block[0].area * nBlock >= lowCap - 1 && lowCap >= XL_AREA - 1 ? "held just under the 10,000 m² class limit" : "at the largest footprint the rules allow"}.`, "low", block));
+    const court = block[0].shape.length > 1;
+    const size = block[0].area * block.length >= lowCap - 1 && lowCap >= XL_AREA - 1 ? "held just under the 10,000 m² class limit" : "at the largest footprint the rules allow";
+    designs.push(finish("midrise", court ? profile.names.court : profile.names.block,
+      `Stays under 23 m and 10,000 m², so the lighter setbacks apply. ${floorsText(block.length)}, ${size}.${court ? " The courtyard keeps every room near a window and counts as open space." : ""}`,
+      "low", court ? "court" : "block", block));
   }
-  const gardenOpen = Math.max(openShare + 0.2, 0.5);
-  const nGarden = bestUniform(false, 1, lowFloorsMax, lowCap, gardenOpen, false);
-  const garden = nGarden ? uniform(false, nGarden, lowCap, gardenOpen) : null;
-  if (garden && block && shapeArea(garden[0].shape) < shapeArea(block[0].shape) * 0.97) {
-    designs.push(finish("garden", "Garden mid-rise", `Same height class with ${fmt(gardenOpen * 100)}% of the plot left open, trading floor area for ground-level space.`, "low", garden));
+  // Low class, second option: one daylit bar where depth matters, otherwise a smaller block with more open ground.
+  if (block) {
+    const distinct = (f: Floor[] | null): f is Floor[] => !!f && f[0].area < block[0].area * 0.97;
+    const bar = profile.depth ? lowBlock(openShare, { kind: "slab", depth: profile.depth }) : null;
+    const gardenOpen = Math.max(openShare + 0.2, 0.5);
+    if (distinct(bar)) {
+      designs.push(finish("garden", profile.names.slab, `One bar no more than ${profile.depth} m deep, so rooms on both sides get daylight. ${floorsText(bar.length)}, with ${fmt((1 - bar[0].area / plotArea) * 100)}% of the plot left open.`, "low", "slab", bar));
+    } else {
+      const garden = lowBlock(gardenOpen, FULL);
+      if (distinct(garden)) {
+        designs.push(finish("garden", profile.names.garden, `Same height class with ${fmt(gardenOpen * 100)}% of the plot left open, trading floor area for ground-level space.`, "low", "block", garden));
+      }
+    }
   }
 
   if (tall.ok) {
     const tallCap = Math.min(maxFloorArea, useCap, widestRoad < XXL_ROAD ? XXL_AREA : Infinity);
     const lowBest = designs.length ? Math.max(...designs.map((d) => d.gfa)) : 0;
-    const nMin = Math.ceil(TALL_HEIGHT / fh - 1e-9);
     if (tallCap > lowBest * 1.02) {
-      const nTower = bestUniform(true, nMin, MAX_FLOORS, tallCap, openShare, true);
-      const tower = nTower ? uniform(true, nTower, tallCap, openShare) : null;
-      if (tower) {
-        designs.push(finish("tower", "Tower", `Tall or extra-large class, so it keeps 6 m from every boundary. ${nTower} floors on one repeated plate, set back far enough from the road to reach full height.`, "tall", tower));
+      let tower: Floor[] | null = null;
+      if (use === "retail") {
+        // Shops want few, large floors: the lowest building that uses the area, if it is big enough to be extra large.
+        const k = bestUniform(true, 1, Math.max(lowFloorsMax, 1) + 3, tallCap, openShare, true);
+        const store = k ? uniform(true, k, tallCap, openShare) : null;
+        if (store && store[0].area * store.length >= XL_AREA) {
+          tower = store;
+          designs.push(finish("tower", profile.names.tower, `Extra-large class (10,000 m² or more), so it keeps 6 m from every boundary. ${floorsText(k)} of wide, open floor.`, "tall", "block", store));
+        }
+      } else {
+        const k = bestUniform(true, nMin, TOWER_FLOORS, tallCap, openShare, true, FULL, profile.towerPlate);
+        tower = k ? uniform(true, k, tallCap, openShare, FULL, profile.towerPlate) : null;
+        if (tower) {
+          const capped = shapeArea(largestPiece(allowedAt(true, top(k)))) > profile.towerPlate + 1;
+          designs.push(finish("tower", profile.names.tower, `Tall or extra-large class, so it keeps 6 m from every boundary. ${k} floors on one repeated plate${capped ? ` held to ${fmt(profile.towerPlate)} m², a usual size for this type` : ""}, set back far enough from the road to reach full height.`, "tall", "tower", tower));
+        }
       }
-      const stepped = steppedTower(tallCap);
-      if (stepped && stepped.length && (!tower || stepped.length !== tower.length)) {
-        designs.push(finish("stepped", "Stepped tower", "Fills the allowed space from the ground up and steps back under the road height line every four floors, so it is lower than the tower for the same area.", "tall", stepped));
+      const podium = use === "hotel" ? podiumTower(tallCap, 3) : null;
+      if (podium) {
+        designs.push(finish("stepped", "Podium and tower", `Three wide floors for the lobby, restaurants and function rooms, with a slimmer bar of rooms above, no more than ${profile.depth} m deep.`, "tall", "podium", podium));
+      } else if (use !== "retail" || designs.length < 2) {
+        const stepped = steppedTower(tallCap);
+        if (stepped && stepped.length && (!tower || stepped.length !== tower.length)) {
+          designs.push(finish("stepped", "Stepped tower", "Fills the allowed space from the ground up and steps back under the road height line every four floors, so it is lower than a straight tower for the same area.", "tall", "stepped", stepped));
+        }
       }
     }
+  }
+
+  /** Whether a stack's ground plate leaves the open space its floor area and its type need. */
+  function leavesOpenSpace(f: Floor[]) {
+    if (!f.length) return true;
+    const open = plotArea - f[0].area;
+    const gfa = f.reduce((s, x) => s + x.area, 0);
+    return open >= openShare * plotArea - 1e-6 && open >= Y9.osr * gfa - 1e-6;
+  }
+  /** Ground cover to try: the open-space share first, then a plate sized for the open space the full floor area needs. */
+  function covers(gfaCap: number) {
+    return [1 - openShare, Math.min(1 - openShare, 1 - (Y9.osr * Math.min(gfaCap, maxFloorArea)) / plotArea)];
   }
 
   function steppedTower(gfaCap: number): Floor[] | null {
@@ -297,7 +398,7 @@ function analyseLocal(input: Input): Result {
       for (let k = 1; k <= MAX_FLOORS; k++) {
         if ((k - 1) % GROUP === 0) {
           const groupTop = Math.ceil(k / GROUP) * GROUP;
-          group = largestPiece(allowedAt(true, groupTop * fh));
+          group = largestPiece(allowedAt(true, top(groupTop)));
           group = prev ? largestPiece(intersectShapes(group, prev)) : shrinkToArea(group, cover * plotArea - 0.1);
           groupArea = claim(shapeArea(group));
         }
@@ -307,26 +408,53 @@ function analyseLocal(input: Input): Result {
         const left = gfaCap - total;
         if (left < MIN_PLATE) break;
         if (area > left) { plate = shrinkToArea(plate, left); area = claim(shapeArea(plate), left); if (area < MIN_PLATE) break; }
-        floors.push({ level: k, z0: (k - 1) * fh, z1: k * fh, shape: plate, area });
+        floors.push({ level: k, z0: base(k), z1: top(k), shape: plate, area });
         total += area; prev = plate;
       }
       return floors;
     };
-    const fits = (f: Floor[]) => {
-      if (!f.length) return true;
-      const open = plotArea - f[0].area;
-      const gfa = f.reduce((s, x) => s + x.area, 0);
-      return open >= openShare * plotArea - 1e-6 && open >= Y9.osr * gfa - 1e-6;
-    };
-    // The ground plate is limited by the open-space share; if the floor area then needs more open ground
-    // (4.5% of it), size the plate for the full floor area instead.
-    let f = build(1 - openShare);
-    if (!fits(f)) f = build(Math.min(1 - openShare, 1 - (Y9.osr * Math.min(gfaCap, maxFloorArea)) / plotArea));
-    if (!fits(f)) return null;
-    if (!f.length) return null;
+    const [first, second] = covers(gfaCap);
+    let f = build(first);
+    if (!leavesOpenSpace(f)) f = build(second);
+    if (!leavesOpenSpace(f) || !f.length) return null;
     const gfa = f.reduce((s, x) => s + x.area, 0);
     const isTallBuilding = f[f.length - 1].z1 >= TALL_HEIGHT || gfa >= XL_AREA;
     return isTallBuilding ? f : null;
+  }
+
+  /** A wide podium of `p` floors with one slimmer bar of rooms standing on it. */
+  function podiumTower(gfaCap: number, p: number): Floor[] | null {
+    const depth = profile.depth ?? Infinity;
+    const build = (cover: number): Floor[] | null => {
+      const pod = shrinkToArea(largestPiece(allowedAt(true, top(p))), cover * plotArea - 0.1);
+      const podArea = claim(shapeArea(pod));
+      if (podArea < MIN_PLATE || p * podArea > gfaCap - MIN_PLATE) return null;
+      const bar = (k: number) => {
+        const inside = largestPiece(intersectShapes(allowedAt(true, top(k)), pod));
+        return Number.isFinite(depth) && inside.length ? slabWithin(inside, seg(mainRoad.i)[0], seg(mainRoad.i)[1], depth) : inside;
+      };
+      const barCap = (k: number) => Math.min(profile.towerPlate, (gfaCap - p * podArea) / (k - p));
+      let best = 0, bestG = 0;
+      for (let k = Math.max(nMin, p + 2); k <= TOWER_FLOORS; k++) {
+        const a = shapeArea(bar(k));
+        if (a < MIN_PLATE) break;
+        const g = p * podArea + (k - p) * Math.min(a, barCap(k));
+        if (g > bestG * 1.0005) { bestG = g; best = k; }
+        if (g >= gfaCap * 0.9995) break;
+      }
+      if (!best) return null;
+      const cap = barCap(best);
+      const plate = shrinkToArea(bar(best), cap);
+      const area = claim(shapeArea(plate), cap);
+      // Not a podium scheme unless the bar is clearly slimmer than its base.
+      if (area < MIN_PLATE || area > podArea * 0.8) return null;
+      return [...stack(p, pod, podArea), ...stack(best - p, plate, area, p)];
+    };
+    for (const cover of covers(gfaCap)) {
+      const f = build(cover);
+      if (f && leavesOpenSpace(f)) return f;
+    }
+    return null;
   }
 
   // ---- checklist: measured from the finished geometry, not assumed from how it was built --------
@@ -399,5 +527,5 @@ function analyseLocal(input: Input): Result {
 
   const problems: string[] = [];
   if (designs.length === 0) problems.push("No building fits: after the setbacks there is less than 40 m² left to build on.");
-  return { ok: designs.length > 0, problems, plotArea, maxFloorArea, frontage, widestRoad, tall, rules, envelope, designs };
+  return { ok: designs.length > 0, problems, plotArea, maxFloorArea, frontage, widestRoad, tall, rules, assumptions: assumptions(use, fh, gh), envelope, designs };
 }

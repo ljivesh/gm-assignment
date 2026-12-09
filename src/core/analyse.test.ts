@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyse, type Design, type EdgeSpec, type Input } from "./analyse";
 import { distPtLine, distShapeSeg, shapeArea, type Ring } from "./geom";
+import { PROFILES } from "./programme";
 import { roadSetback, sideSetback, sizeCondition } from "./rules";
 
 const rect = (w: number, d: number): Ring => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: d }, { x: 0, y: d }];
@@ -140,6 +141,78 @@ describe("building type changes the answer", () => {
     const condo = byId(analyse(input(rect(40, 50), [0], 20)), "midrise");
     const office = byId(analyse(input(rect(40, 50), [0], 20, { use: "office" })), "midrise");
     expect(office.footprint).toBeGreaterThan(condo.footprint);
+  });
+});
+
+describe("building type shapes the designs", () => {
+  const USE_LIST = ["condo", "hotel", "office", "retail"] as const;
+  const typed = (plot: Ring, width: number, use: (typeof USE_LIST)[number], over: Partial<Input> = {}) => {
+    const p = PROFILES[use];
+    return input(plot, [0], width, { use, floorHeight: p.floorHeight, groundHeight: p.groundHeight, nearStation: true, ...over });
+  };
+  const extent = (d: Design) => {
+    const pts = d.floors[d.floors.length - 1].shape.flat();
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  };
+
+  it("every type gets at least two passing designs, on four different plots", () => {
+    for (const [w, d, road] of [[40, 50, 12], [90, 110, 20], [25, 60, 8], [150, 150, 30]]) for (const use of USE_LIST) {
+      const inp = typed(rect(w, d), road, use);
+      const r = analyse(inp);
+      expect(r.designs.length, `${use} ${w}x${d}`).toBeGreaterThanOrEqual(2);
+      expect(new Set(r.designs.map((x) => x.id)).size).toBe(r.designs.length);
+      for (const x of r.designs) { expect(x.passes, `${use} ${x.id}`).toBe(true); audit(x, inp, r.plotArea); }
+      expect(r.assumptions.length).toBeGreaterThan(1);
+    }
+  });
+  it("the types do not get the same set of designs", () => {
+    const names = USE_LIST.map((use) => analyse(typed(rect(40, 50), 12, use)).designs.map((d) => `${d.name} ${d.floors.length}`).join("|"));
+    expect(new Set(names).size).toBe(4);
+  });
+  it("a condo block gets a courtyard that counts as open space, and a slab no deeper than 22 m", () => {
+    const r = analyse(typed(rect(40, 50), 12, "condo"));
+    const court = byId(r, "midrise");
+    expect(court.form).toBe("court");
+    expect(court.floors[0].shape.length).toBe(2);
+    expect(court.footprint).toBeCloseTo(court.floors[0].area, 0);
+    expect(court.openArea).toBeCloseTo(2000 - court.floors[0].area, 0);
+    const slab = byId(r, "garden");
+    expect(slab.form).toBe("slab");
+    expect(extent(slab)).toBeLessThanOrEqual(22.01);
+  });
+  it("tower plates keep to the usual size for the type", () => {
+    for (const use of ["condo", "hotel", "office"] as const) {
+      const tower = byId(analyse(typed(rect(90, 110), 20, use)), "tower");
+      expect(tower.floors[0].area).toBeLessThanOrEqual(PROFILES[use].towerPlate);
+      expect(tower.floors.length).toBeLessThanOrEqual(60);
+    }
+  });
+  it("a hotel gets a podium with a slimmer, shallow bar of rooms on it", () => {
+    const d = byId(analyse(typed(rect(40, 50), 12, "hotel")), "stepped");
+    expect(d.form).toBe("podium");
+    expect(d.floors[3].area).toBeLessThan(d.floors[0].area * 0.8);
+    expect(d.floors[2].area).toBe(d.floors[0].area);
+    expect(extent(d)).toBeLessThanOrEqual(20.01);
+  });
+  it("retail stays low and wide: a shopping centre only where it reaches 10,000 m2", () => {
+    expect(analyse(typed(rect(40, 50), 12, "retail")).designs.every((d) => d.height < 23)).toBe(true);
+    const big = byId(analyse(typed(rect(90, 110), 20, "retail")), "tower");
+    expect(big.gfa).toBeGreaterThanOrEqual(10000);
+    expect(big.floors.length).toBeLessThanOrEqual(8);
+  });
+  it("a taller ground floor lifts every floor above it", () => {
+    const d = byId(analyse(typed(rect(40, 50), 12, "condo")), "midrise");
+    expect(d.floors[0].z1).toBe(4.5);
+    expect(d.floors[1].z0).toBe(4.5);
+    expect(d.height).toBeCloseTo(4.5 + (d.floors.length - 1) * 3.2, 6);
+    expect(d.height).toBeLessThan(23);
+  });
+  it("states a yield for the type", () => {
+    const condo = byId(analyse(typed(rect(40, 50), 12, "condo")), "midrise");
+    expect(condo.headline).toBe(`about ${Math.floor((condo.gfa * 0.75) / 35)} units`);
+    expect(byId(analyse(typed(rect(40, 50), 12, "hotel")), "midrise").headline).toMatch(/rooms$/);
+    expect(byId(analyse(typed(rect(40, 50), 12, "office")), "midrise").headline).toMatch(/lettable$/);
   });
 });
 

@@ -104,6 +104,54 @@ export function shrinkToArea(s: Shape, target: number): Shape {
   return largestPiece(best);
 }
 
+/**
+ * The largest piece of s that fits in a band `depth` wide. The band runs parallel to a-b, or square to it when that
+ * holds clearly more. Returns s itself when it is already shallow enough.
+ */
+export function slabWithin(s: Shape, a: Pt, b: Pt, depth: number): Shape {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1e-6 || s.length === 0 || depth <= 0) return s;
+  const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+  const R = 5000, STEPS = 12;
+  let best: Shape = [], bestA = 0;
+  for (const [dx, dy, bias] of [[ux, uy, 1], [-uy, ux, 1.1]]) {
+    const nx = -dy, ny = dx;
+    let lo = Infinity, hi = -Infinity;
+    for (const r of s) for (const p of r) { const t = p.x * nx + p.y * ny; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    if (hi - lo <= depth) return s;
+    for (let i = 0; i <= STEPS; i++) {
+      const o = lo + ((hi - lo - depth) * i) / STEPS;
+      const at = (t: number, along: number): Pt => ({ x: nx * t + dx * along, y: ny * t + dy * along });
+      const piece = largestPiece(intersectShapes(s, [[at(o, -R), at(o, R), at(o + depth, R), at(o + depth, -R)]]));
+      const area = shapeArea(piece);
+      if (area > bestA * bias) { best = piece; bestA = area; }
+    }
+  }
+  return best;
+}
+
+/** s with a courtyard cut out of its middle, leaving a ring `depth` deep. Null when no court at least `minCourt` across fits. */
+export function courtyard(s: Shape, depth: number, minCourt = 6): Shape | null {
+  const inner = largestPiece(inset(s, depth));
+  if (!inner.length || !inset(inner, minCourt / 2).length) return null;
+  return subtract(s, inner);
+}
+
+/** A courtyard ring no deeper than `depth` and with area at most `target`, made thinner until it fits. Null if it cannot. */
+export function courtyardToArea(s: Shape, depth: number, target: number, minDepth = 8): Shape | null {
+  const full = courtyard(s, depth);
+  if (full && shapeArea(full) <= target) return full;
+  let lo = minDepth, hi = depth;
+  let best = courtyard(s, lo);
+  if (!best || shapeArea(best) > target) return null;
+  for (let i = 0; i < 24 && hi - lo > 0.001; i++) {
+    const mid = (lo + hi) / 2;
+    const t = courtyard(s, mid);
+    if (t && shapeArea(t) <= target) { lo = mid; best = t; } else hi = mid;
+  }
+  return best;
+}
+
 export function distPtSeg(p: Pt, a: Pt, b: Pt): number {
   const dx = b.x - a.x, dy = b.y - a.y;
   const l2 = dx * dx + dy * dy;

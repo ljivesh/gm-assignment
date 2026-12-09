@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { pointInRing, ringArea, type Pt, type Ring, type Shape } from "../core/geom";
 import type { SiteBuilding, SiteRoad } from "./site";
+import { nearestRoad } from "./street";
 import { THEME } from "./theme";
 
 const v2 = (r: Ring) => r.map((p) => new THREE.Vector2(p.x, p.y));
@@ -204,6 +205,25 @@ export function roadsGeometry(roads: SiteRoad[], y: number): THREE.BufferGeometr
         const t0 = (k / 8) * Math.PI * 2, t1 = ((k + 1) / 8) * Math.PI * 2;
         pos.push(c.x, y, -c.y, c.x + Math.cos(t1) * hw, y, -(c.y + Math.sin(t1) * hw), c.x + Math.cos(t0) * hw, y, -(c.y + Math.sin(t0) * hw));
       }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Zebra crossings: white stripes laid across the full width of the road nearest each crossing point. */
+export function zebraGeometry(crossings: Pt[], roads: SiteRoad[], y: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const STRIPE = 0.5, DEPTH = 3;
+  for (const c of crossings) {
+    const hit = nearestRoad(c, roads, 5);
+    if (!hit || hit.road.w < 4) continue;
+    const { ux, uy } = hit, nx = -uy, ny = ux, half = hit.road.w / 2 - 0.3;
+    for (let k = -half; k + STRIPE <= half; k += STRIPE * 2) {
+      const p = (along: number, across: number) => [c.x + ux * along + nx * across, y, -(c.y + uy * along + ny * across)];
+      pos.push(...p(-DEPTH / 2, k), ...p(DEPTH / 2, k), ...p(DEPTH / 2, k + STRIPE), ...p(-DEPTH / 2, k), ...p(DEPTH / 2, k + STRIPE), ...p(-DEPTH / 2, k + STRIPE));
     }
   }
   const g = new THREE.BufferGeometry();

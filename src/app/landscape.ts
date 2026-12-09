@@ -36,3 +36,24 @@ export function grounds(plot: Ring, groundPlate: Shape, plantedNeed: number): Gr
   const trees = line.flatMap((r) => along(r, 7)).filter((p) => inShape(p, planted)).slice(0, 400);
   return { open, planted, plantedArea: shapeArea(planted), trees };
 }
+
+/**
+ * Trees dotted through parks, gardens and woods: one per `gap`-metre cell, nudged off the grid by a fixed
+ * amount per cell so the same park always gets the same trees. Illustrative: only the park outline is mapped.
+ */
+export function scatter(rings: Ring[], gap = 15, cap = 600): Pt[] {
+  const out: Pt[] = [];
+  for (const r of rings) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of r) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    for (let i = Math.ceil(x0 / gap); i * gap < x1; i++) {
+      for (let j = Math.ceil(y0 / gap); j * gap < y1; j++) {
+        const h = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5453) % 1, k = Math.abs(Math.sin(i * 269.5 + j * 183.3) * 43758.5453) % 1;
+        const p = { x: (i + (h - 0.5) * 0.8) * gap, y: (j + (k - 0.5) * 0.8) * gap };
+        if (pointInRing(p, r)) out.push(p);
+        if (out.length >= cap) return out;
+      }
+    }
+  }
+  return out;
+}

@@ -17,6 +17,8 @@ type Props = {
   edges: PanelEdge[];
   station: { name: string; dist: number } | null;
   nearStation: boolean;
+  /** Share of the ground within 500 m mapped as green, or null without data. */
+  green: number | null;
   stationManual: boolean;
   use: UseType;
   floorHeight: number;
@@ -86,6 +88,11 @@ export default function LeftPanel(p: Props) {
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Plot</dt><dd className="truncate text-right">{r ? `${n0(r.plotArea)} m²` : "–"}{p.blockName ? ` · block ${p.blockName}` : " · outside zone ย.9"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Road</dt><dd className="truncate text-right">{roads.length ? `${roads[0].name || "Road"}, ${roads[0].width} m${roads.length > 1 ? ` + ${roads.length - 1} more` : ""}` : "None marked"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Floors</dt><dd className="text-right">{p.floorHeight} m{p.nearStation ? " · station within 500 m" : ""}</dd></div>
+            {p.green != null && (
+              <div className="flex justify-between gap-3" title="Parks, gardens and grass as mapped in OpenStreetMap. Street trees and private gardens are mostly missing, so the real figure is likely higher.">
+                <dt className="text-muted-foreground">Green nearby</dt><dd className="text-right">{p.green < 0.005 ? "under 1%" : `about ${Math.round(p.green * 100)}%`} within 500 m</dd>
+              </div>
+            )}
           </dl>
         )}
         {editing && (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyse } from "./core/analyse";
 import { centroid, makeProjection, type LngLat } from "./core/geom";
 import { STATION_RADIUS, USES, type UseType } from "./core/rules";
-import { Box, Crosshair, Info, Layers, Maximize2, SlidersHorizontal, Sun } from "lucide-react";
+import { Box, CarFront, Crosshair, Info, Layers, Maximize2, SlidersHorizontal, Sun } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { setSun, useSun } from "./app/sunStore";
@@ -19,7 +19,7 @@ import StepFlow from "./app/StepFlow";
 import SunBar from "./app/SunBar";
 import { THEME } from "./app/theme";
 import TopBar, { type Step } from "./app/TopBar";
-import { loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
+import { greenShare, loadSite, loadZones, locate, nearestStation, roadForEdge, type Site, type ZoneBlock } from "./app/site";
 import { PROFILES } from "./core/programme";
 import { decode, encode, EXAMPLE, type Study } from "./app/state";
 
@@ -87,6 +87,7 @@ export default function App() {
   }, [plot, siteHere, study.choices]);
 
   const station = useMemo(() => (plot.length >= 3 ? nearestStation(plot, siteHere) : null), [plot, siteHere]);
+  const green = useMemo(() => greenShare(plot, siteHere)?.share ?? null, [plot, siteHere]);
   const nearStation = study.station ?? (station ? station.dist <= STATION_RADIUS : false);
 
   const status = study.corners.length < 3 ? "empty" : !zones ? "empty" : located.inside ? "ready" : block ? "partial" : "outside";
@@ -164,6 +165,8 @@ export default function App() {
   const shown = [show.envelope && "envelope", show.design && "design"].filter(Boolean) as string[];
   const rulesOff = !show.setbacks || !show.height;
   const sun = useSun();
+  // Moving traffic is off to start with for anyone whose system asks for less motion.
+  const [streetLife, setStreetLife] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const swap = (label: string) => (
     <Button size="icon" variant="outline" className="absolute left-2 top-2 z-10 size-7 bg-card" title={label} aria-label={label} onClick={() => setMainView((v) => (v === "3d" ? "map" : "3d"))}>
       <Maximize2 className="size-3.5" aria-hidden />
@@ -175,7 +178,7 @@ export default function App() {
       <TopBar step={step} reach={reach} canCopy={hasPlot} onStep={goTo} onExample={loadExample} />
       <div className={cn("flex min-h-0 flex-1", results && "flex-col overflow-y-auto lg:flex-row lg:overflow-hidden")}>
         {results && (
-          <LeftPanel result={result} design={design} blockName={block?.subzone ?? null} hasSite={!!siteHere} {...inputs} onDesign={setDesignId} onStep={goTo} />
+          <LeftPanel result={result} design={design} blockName={block?.subzone ?? null} hasSite={!!siteHere} green={green} {...inputs} onDesign={setDesignId} onStep={goTo} />
         )}
 
         <main className={cn("relative min-w-0 flex-1 overflow-hidden", results && "order-first h-[62vh] shrink-0 lg:order-none lg:h-auto lg:shrink")}>
@@ -192,7 +195,7 @@ export default function App() {
             <div className={mainView === "3d" ? FULL : INSET}>
               <Scene
                 site={siteHere} plot={status === "empty" || drawing ? [] : plot} edges={edges} envelope={envelope} design={design}
-                showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey}
+                showEnvelope={show.envelope} showDesign={show.design} focusKey={focusKey} streetLife={streetLife}
               />
               {mainView === "map" && swap("Make the 3D view large")}
             </div>
@@ -233,6 +236,11 @@ export default function App() {
                       <Sun className="size-3.5" aria-hidden />Sun
                     </Button>
                   )}
+                  {mainView === "3d" && (
+                    <Button size="sm" variant="ghost" aria-pressed={streetLife} className={cn("h-7 gap-1 px-2", streetLife && "bg-accent")} onClick={() => setStreetLife((v) => !v)} title="Street life: moving vehicles and people (illustrative)">
+                      <CarFront className="size-3.5" aria-hidden />Street life
+                    </Button>
+                  )}
                   <span className="h-5 w-px shrink-0 bg-border" />
                   <Button size="icon" variant="ghost" className="size-7" onClick={() => setFocusKey((k) => k + 1)} title="Recentre the view" aria-label="Recentre the view"><Crosshair className="size-3.5" aria-hidden /></Button>
                 </div>
@@ -257,9 +265,12 @@ export default function App() {
                     <div className="flex items-center gap-2"><span className="size-2.5 border border-space bg-space/25" />Allowed space{design ? (design.tier === "tall" ? " · tall or extra-large class" : " · under 23 m and 10,000 m²") : ""}</div>
                     <div className="flex items-center gap-2"><span className="size-2.5" style={{ backgroundColor: THEME.scene.use[study.use] }} />Selected design · {USES[study.use].label.toLowerCase()}</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-planted" />Planted ground, sized to the required area</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-park" />Park, garden or grass, as mapped · trees in them are illustrative</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 bg-scene-water" />Water</div>
                     <div className="flex items-center gap-2"><span className="h-0.5 w-2.5 bg-brand" />Road edge</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-scene-sun" />Sun dial: where the sunlight comes from, hour by hour</div>
                     <div className="flex items-center gap-2"><span className="size-2.5 border border-input bg-scene-estimated" />Paler buildings: height estimated</div>
+                    <div className="flex items-center gap-2"><span className="size-2.5 rounded-full bg-muted-foreground" />Signals and crossings as mapped · vehicles and people are illustrative</div>
                     <div className="pt-1 text-muted-foreground">Drag to orbit · scroll to zoom · right-drag to pan</div>
                   </PopoverContent>
                 </Popover>

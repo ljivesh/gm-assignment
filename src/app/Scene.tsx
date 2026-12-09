@@ -6,15 +6,16 @@ import { Bloom, EffectComposer, GodRays } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Design, Slice } from "../core/analyse";
-import { centroid, inset, pointInRing, shrinkToArea, shapeArea, subtract, type Ring, type Shape } from "../core/geom";
-import { grounds } from "./landscape";
+import { centroid, inset, orient, pointInRing, shrinkToArea, shapeArea, subtract, unionShapes, type Pt, type Ring, type Shape } from "../core/geom";
+import { grounds, scatter } from "./landscape";
 import { BAY, facade, type FacadeKind } from "./facades";
 import { buildingsGeometry, facadeWalls, flatShape, outlines, roadMarkings, roadsGeometry, roofCaps, shell } from "./meshes";
 import { designColours, THEME } from "./theme";
 import { sunPosition } from "../core/sun";
 import { useSun } from "./sunStore";
+import StreetLife from "./StreetLife";
 import type { UseType } from "../core/rules";
-import type { Site } from "./site";
+import type { Site, SiteGreen } from "./site";
 
 export type SceneEdge = { road: boolean; width: number; name: string };
 
@@ -27,6 +28,8 @@ type Props = {
   showEnvelope: boolean;
   showDesign: boolean;
   focusKey: number;
+  /** Vehicles and people moving on the streets. */
+  streetLife: boolean;
 };
 
 const RADIUS = 560;
@@ -48,6 +51,8 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       buildings: site.buildings.filter((b) => Math.hypot(b.cx - cx, b.cy - cy) < RADIUS),
       ground: site.roads.filter((r) => !r.elevated && r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS + 80)),
       elevated: site.roads.filter((r) => r.elevated && r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS + 80)),
+      green: (site.green ?? []).filter((g) => g.ring.some((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS)),
+      trees: site.trees.filter((p) => Math.hypot(p.x - cx, p.y - cy) < RADIUS),
     };
   }, [site, cellX, cellY]);
   // Buildings standing on the plot are cleared: the study assumes a redeveloped site.
@@ -65,8 +70,24 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
     const cx = cellX * 120, cy = cellY * 120;
     return roadMarkings(near.ground.filter((r) => r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < 300)), 0.06);
   }, [near]);
+  // Mapped open ground: parks, gardens and grass, water, and sports pitches. Each kind is merged so overlaps do not flicker.
+  const patch = (kind: SiteGreen["kind"], y: number) => flatShape(unionShapes(near.green.filter((g) => g.kind === kind).map((g) => orient(g.ring))), y);
+  const park = useDisposable(() => patch("green", 0.015), [near]);
+  const pitch = useDisposable(() => patch("pitch", 0.022), [near]);
+  const water = useDisposable(() => patch("water", 0.03), [near]);
+  // Mapped trees, plus trees dotted through parks, gardens and woods. None on the plot or inside a building.
+  const trees = useMemo(() => {
+    const dotted = scatter(near.green.filter((g) => g.wooded).map((g) => g.ring));
+    const inBuilding = (p: Pt) => near.buildings.some((b) => Math.abs(b.cx - p.x) < 60 && Math.abs(b.cy - p.y) < 60 && pointInRing(p, b.ring));
+    const inWater = (p: Pt) => near.green.some((g) => g.kind === "water" && pointInRing(p, g.ring));
+    return [...near.trees, ...dotted.filter((p) => !inBuilding(p) && !inWater(p))].filter((p) => plot.length < 3 || !pointInRing(p, plot));
+  }, [near, plot]);
   return (
     <>
+      {park && <mesh geometry={park} receiveShadow><meshStandardMaterial color={C.park} roughness={1} side={THREE.DoubleSide} /></mesh>}
+      {pitch && <mesh geometry={pitch} receiveShadow><meshStandardMaterial color={C.pitch} roughness={1} side={THREE.DoubleSide} /></mesh>}
+      {water && <mesh geometry={water} receiveShadow><meshStandardMaterial color={C.water} roughness={0.35} side={THREE.DoubleSide} /></mesh>}
+      <Trees points={trees} />
       <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={elevated} castShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
@@ -141,41 +162,46 @@ function Walls({ kind, use, floors }: { kind: FacadeKind; use: UseType; floors: 
   );
 }
 
-/** Open ground round the design: paving, the planted band the zone asks for, and trees in it. */
-function Grounds({ plot, design }: { plot: Ring; design: Design }) {
-  const g = useMemo(() => grounds(plot, design.floors[0].shape, 0.5 * 0.045 * design.gfa), [plot, design]);
-  const paving = useDisposable(() => (g ? flatShape(g.open, 0.09) : null), [g]);
-  const planted = useDisposable(() => (g ? flatShape(g.planted, 0.12) : null), [g]);
+/** Simple trees, drawn as one instanced trunk mesh and one instanced crown mesh. */
+function Trees({ points }: { points: Pt[] }) {
   const trunks = useRef<THREE.InstancedMesh>(null), crowns = useRef<THREE.InstancedMesh>(null);
-  const count = g?.trees.length ?? 0;
+  const count = points.length;
   useEffect(() => {
-    if (!g) return;
     const m = new THREE.Matrix4();
-    g.trees.forEach((p, i) => {
+    points.forEach((p, i) => {
       // Sizes vary a little from tree to tree, fixed by position so they do not jump between renders.
       const k = 0.85 + ((Math.abs(Math.round(p.x * 7 + p.y * 13)) % 7) / 6) * 0.4;
       trunks.current?.setMatrixAt(i, m.makeScale(1, k, 1).setPosition(p.x, 1.1 * k, -p.y));
       crowns.current?.setMatrixAt(i, m.makeScale(k, k, k).setPosition(p.x, 3.4 * k, -p.y));
     });
-    for (const r of [trunks.current, crowns.current]) if (r) { r.count = g.trees.length; r.instanceMatrix.needsUpdate = true; }
-  }, [g]);
+    for (const r of [trunks.current, crowns.current]) if (r) { r.count = count; r.instanceMatrix.needsUpdate = true; r.computeBoundingSphere(); }
+  }, [points, count]);
+  if (!count) return null;
+  return (
+    <>
+      <instancedMesh key={`t${count}`} ref={trunks} args={[undefined, undefined, count]} castShadow>
+        <cylinderGeometry args={[0.14, 0.18, 2.2, 6]} />
+        <meshStandardMaterial color={C.trunk} roughness={1} />
+      </instancedMesh>
+      <instancedMesh key={`c${count}`} ref={crowns} args={[undefined, undefined, count]} castShadow>
+        <icosahedronGeometry args={[1.7, 1]} />
+        <meshStandardMaterial color={C.tree} roughness={1} flatShading />
+      </instancedMesh>
+    </>
+  );
+}
+
+/** Open ground round the design: paving, the planted band the zone asks for, and trees in it. */
+function Grounds({ plot, design }: { plot: Ring; design: Design }) {
+  const g = useMemo(() => grounds(plot, design.floors[0].shape, 0.5 * 0.045 * design.gfa), [plot, design]);
+  const paving = useDisposable(() => (g ? flatShape(g.open, 0.09) : null), [g]);
+  const planted = useDisposable(() => (g ? flatShape(g.planted, 0.12) : null), [g]);
   if (!g) return null;
   return (
     <>
       {paving && <mesh geometry={paving} receiveShadow><meshStandardMaterial color={C.paving} roughness={1} side={THREE.DoubleSide} /></mesh>}
       {planted && <mesh geometry={planted} receiveShadow><meshStandardMaterial color={C.planted} roughness={1} side={THREE.DoubleSide} /></mesh>}
-      {count > 0 && (
-        <>
-          <instancedMesh key={`t${count}`} ref={trunks} args={[undefined, undefined, count]} castShadow>
-            <cylinderGeometry args={[0.14, 0.18, 2.2, 6]} />
-            <meshStandardMaterial color={C.trunk} roughness={1} />
-          </instancedMesh>
-          <instancedMesh key={`c${count}`} ref={crowns} args={[undefined, undefined, count]} castShadow>
-            <icosahedronGeometry args={[1.7, 1]} />
-            <meshStandardMaterial color={C.tree} roughness={1} flatShading />
-          </instancedMesh>
-        </>
-      )}
+      <Trees points={g.trees} />
     </>
   );
 }
@@ -388,6 +414,7 @@ export default function Scene(props: Props) {
         <meshStandardMaterial color={C.ground} roughness={1} />
       </mesh>
       {site && <Context site={site} plot={plot} />}
+      {site && <StreetLife site={site} plot={plot} moving={props.streetLife} />}
       <PlotMarks plot={plot} edges={edges} />
       {showDesign && design && <Building design={design} />}
       {showDesign && design && <Grounds plot={plot} design={design} />}

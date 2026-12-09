@@ -35,6 +35,17 @@ export const THEME = {
     paving: "#f4f2ee",
     planted: "#b9d3a8",
     tree: "#7fae6b",
+    /** Mapped open ground around the site. Paler than `planted`, so the design's own planting stands out. */
+    park: "#c6dbb3",
+    water: "#bcd5e6",
+    pitch: "#dde0cc",
+    /** Street life. Vehicle paints are muted; the pink and the yellow-green are Bangkok taxis. Buses take the last two. */
+    vehicles: ["#f4f4f1", "#cfd2d6", "#8d9299", "#4b4f55", "#e795ad", "#d9c64f", "#7d8fa6"],
+    buses: ["#e8853b", "#5a86c4"],
+    vehicleGlass: "#3a4450",
+    people: ["#5b6470", "#8a6f5c", "#a7b0ba", "#6f8472", "#b98f7a"],
+    pole: "#6b6f75",
+    lamp: { green: "#35d07f", amber: "#ffb020", red: "#ff4136", off: "#2c2f33" },
     /** Road centre lines. */
     marking: "#ffffff",
     /** The design in 3D wears its building type's colour. Condo's is a lighter tint of brand. */

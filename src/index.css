@@ -41,6 +41,8 @@
   --scene-estimated: #f2f2f2;
   --scene-planted: #b9d3a8;
   --scene-sun: #f5a524;
+  --scene-park: #c6dbb3;
+  --scene-water: #bcd5e6;
 }
 
 @theme inline {
@@ -71,6 +73,8 @@
   --color-scene-estimated: var(--scene-estimated);
   --color-scene-planted: var(--scene-planted);
   --color-scene-sun: var(--scene-sun);
+  --color-scene-park: var(--scene-park);
+  --color-scene-water: var(--scene-water);
   /* Two radii: controls (6) and cards or floating panels (8). */
   --radius-md: 6px;
   --radius-lg: 8px;

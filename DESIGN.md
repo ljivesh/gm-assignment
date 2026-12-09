@@ -48,6 +48,14 @@ colors:
     sky-top-dawn: "#bcc6dc"
     paving: "#f4f2ee"
     planted: "#b9d3a8"
+    park: "#c6dbb3"
+    water: "#bcd5e6"
+    pitch: "#dde0cc"
+    vehicle-glass: "#3a4450"
+    pole: "#6b6f75"
+    lamp-green: "#35d07f"
+    lamp-amber: "#ffb020"
+    lamp-red: "#ff4136"
     tree: "#7fae6b"
     marking: "#ffffff"
 typography:
@@ -214,6 +222,8 @@ The 3D scene and the map use the same colours for the same things. The legend re
 | Allowed space | | `space` at 16%, `space-ink` contours every 4 m |
 | Selected design | | Walls in the building type's colour (`scene.use-condo`, `use-hotel`, `use-office`, `use-retail`), with glazing, trim, roof and outline derived from it as darker and lighter tints |
 | Planted ground | | `scene.planted` beds and roof terraces, `scene.tree` trees, on `scene.paving` |
+| Street life | | Vehicles in muted paints (white, silvers, greys, plus Bangkok's pink and yellow-green taxis; buses orange or blue) with `scene.vehicle-glass`; people in five muted tones; signal poles `scene.pole` with `scene.lamp-*` lamps; zebra crossings in `scene.marking` |
+| Mapped open ground | | `scene.park` parks, gardens and grass; `scene.water`; `scene.pitch` sports pitches. All paler than `scene.planted` |
 | Zone ย.9 | `zone` at 10%, dashed outline | |
 | Surroundings | base map | one of six muted wall colours (`scene.neighbour-1` to `neighbour-6`), fixed per building by its position, with `scene.building-window` windows and a roof leaning to `scene.roof`; the same colour mixed well towards white where the height is a guess; `scene.marking` road centre lines |
 | Sun | | `scene.sun`: far off in the sky, the sun and a dashed path for the chosen day with a dot on each hour; on the ground, a dial round the plot with the same hours and an arrow showing where the sunlight comes from |
@@ -221,7 +231,7 @@ The 3D scene and the map use the same colours for the same things. The legend re
 
 `scene.use-condo` is a lighter tint of `brand`, so a condo still reads as orange once it is lit and shaded.
 
-Facades are drawn in code, never photographs: one tile is one bay wide and one floor high, so the floor lines in the picture are the real floors. The design's facade uses only tints of its type's colour, and each building type has its own pattern (balconies for a condo, single windows for a hotel, ribbon glazing for an office, blank panels for retail). Green is used for planted ground and nothing else.
+Facades are drawn in code, never photographs: one tile is one bay wide and one floor high, so the floor lines in the picture are the real floors. The design's facade uses only tints of its type's colour, and each building type has its own pattern (balconies for a condo, single windows for a hotel, ribbon glazing for an office, blank panels for retail). Green is used for planted ground and mapped green space and nothing else; the surroundings' green is the paler one, so the design's own planting stands out.
 
 In the 3D view the design wears its building type's colour: orange for a condo, violet for a hotel, teal for an office, gold for retail. The same colour is the dot on the type buttons and the legend swatch. `brand` orange still marks the road edge and whatever is selected in the panels. Roads are asphalt grey with white centre lines; the rest of the surroundings stay near-neutral so the design is the most colourful thing in view.
 
@@ -256,6 +266,8 @@ A 4 px grid. Spacing tokens: 4, 8, 12, 16, 24.
 - Below 1024 px the panels stack under the canvas.
 
 **Opt-in overlays.** Over the 3D view only four things show by default: the toolbar, the map inset, the Key button, and the road and height labels. Everything else opens on request and closes again: the rule switches (a popover from Rules), the sun study (a row under the toolbar, with its dial in the scene), and the colour key (a popover from Key). Notes that belong to the toolbar stack under it in one column, so they cannot overlap. In the side panels the same rule holds: the inputs fold to a three-line summary once results show, and estimates sit in a tab, not the header.
+
+**Motion.** The only things that move on their own are the street life (vehicles and people) and the sun while its play button is on. Street life has its own toolbar switch and starts off when the system asks for reduced motion. Moving things are small and muted: they must never pull the eye from the design.
 
 **Step trail.** While the guided steps run, the top bar shows numbered pills. Once results are up they shrink to a plain text trail (Plot › Road › Building › Results), the current one in semibold; each is still a link back.
 

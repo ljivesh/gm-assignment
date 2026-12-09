@@ -1,5 +1,7 @@
 // Bakes the real surroundings of each ย.9 block into static files, so the app never depends on a live map server.
 // Source: OpenStreetMap via the Overpass API. Usage: node scripts/bake-site.mjs [blockIndex ...]
+// With --street it fetches only traffic signals and pedestrian crossings, and adds them the same way.
+// With --green it fetches only parks, gardens, grass, water, pitches and trees, and adds them to the files already baked.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 
 const ENDPOINTS = [
@@ -9,6 +11,9 @@ const ENDPOINTS = [
 ];
 const MARGIN_M = 220; // context kept around each block
 const STATION_MARGIN_M = 650;
+const GREEN_MARGIN_M = 520; // a 500 m circle round any plot in the block stays inside this
+// 0 open green, 1 water, 2 sports pitch, 3 green that usually carries trees
+const GREEN_KIND = { grass: 0, meadow: 0, recreation_ground: 0, village_green: 0, playground: 0, scrub: 0, grassland: 0, water: 1, pitch: 2, park: 3, garden: 3, forest: 3, wood: 3 };
 const root = new URL("../", import.meta.url);
 const zones = JSON.parse(readFileSync(new URL("data/zones/y9-2556.geojson", root), "utf8"));
 const outDir = new URL("public/data/site/", root);
@@ -42,9 +47,10 @@ function buildingHeight(t, area) {
 
 async function overpass(query) {
   let lastErr;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 20000)); // the public servers rate-limit
-    const ep = ENDPOINTS[attempt % ENDPOINTS.length];
+  for (let attempt = 0; attempt < 24; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 10000)); // the public servers rate-limit
+    // Mostly the first server, which has been the reliable one; every fourth try goes to one of the others.
+    const ep = attempt % 4 === 3 ? ENDPOINTS[1 + (((attempt - 3) / 4) % (ENDPOINTS.length - 1))] : ENDPOINTS[0];
     try {
       const res = await fetch(ep, { method: "POST", body: "data=" + encodeURIComponent(query), headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "site-bake/0.1" }, signal: AbortSignal.timeout(150000) });
       const text = await res.text();
@@ -59,7 +65,69 @@ async function overpass(query) {
 }
 
 const index = [];
-const only = process.argv.slice(2).map(Number);
+const greenMode = process.argv.includes("--green");
+const streetMode = process.argv.includes("--street");
+
+async function bakeStreet(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
+  if (!existsSync(file)) return console.error(id, "has no baked file; run the full bake first");
+  const site = JSON.parse(readFileSync(file, "utf8"));
+  if (!only.length && site.signals) return;
+  const dLat = MARGIN_M / 110574, dLon = MARGIN_M / (111320 * cos0);
+  const bb = `${lat0 - dLat},${lon0 - dLon},${lat1 + dLat},${lon1 + dLon}`;
+  await new Promise((r) => setTimeout(r, 4000));
+  let els;
+  try { els = await overpass(`[out:json][timeout:90];node["highway"~"^(traffic_signals|crossing)$"](${bb});out;`); } catch (e) { return console.error(id, "street failed:", String(e).slice(0, 80)); }
+  const signals = [], crossings = [];
+  for (const e of els) {
+    const t = e.tags || {};
+    if (e.lat == null || t.crossing === "no") continue;
+    (t.highway === "traffic_signals" ? signals : crossings).push(...toXY(e.lon, e.lat).map((v) => Math.round(v * 10)));
+  }
+  writeFileSync(file, JSON.stringify({ ...site, signals, crossings }));
+  console.log(id, "signals", signals.length / 2, "crossings", crossings.length / 2);
+}
+const only = process.argv.slice(2).filter((a) => !a.startsWith("--")).map(Number);
+
+async function bakeGreen(id, file, toXY, lat0, lon0, lat1, lon1, cos0) {
+  if (!existsSync(file)) return console.error(id, "has no baked file; run the full bake first");
+  const site = JSON.parse(readFileSync(file, "utf8"));
+  if (!only.length && site.green) return;
+  const dLat = GREEN_MARGIN_M / 110574, dLon = GREEN_MARGIN_M / (111320 * cos0);
+  const bb = `${lat0 - dLat},${lon0 - dLon},${lat1 + dLat},${lon1 + dLon}`;
+  await new Promise((r) => setTimeout(r, 5000));
+  let els;
+  try {
+    els = await overpass(`[out:json][timeout:120];(way["leisure"~"^(park|garden|playground|pitch)$"](${bb});relation["leisure"~"^(park|garden)$"](${bb});way["landuse"~"^(grass|forest|meadow|recreation_ground|village_green)$"](${bb});relation["landuse"~"^(grass|forest|meadow|recreation_ground)$"](${bb});way["natural"~"^(wood|scrub|grassland|water|tree_row)$"](${bb});relation["natural"~"^(wood|water)$"](${bb});node["natural"="tree"](${bb}););out tags geom;`);
+  } catch (e) { return console.error(id, "green failed:", String(e).slice(0, 80)); }
+  const q = (v) => Math.round(v * 10);
+  const green = [], trees = [];
+  const closed = (g) => g && g.length >= 4 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
+  for (const e of els) {
+    const t = e.tags || {};
+    if (e.type === "node") { if (t.natural === "tree") trees.push(...toXY(e.lon, e.lat).map(q)); continue; }
+    if (t.natural === "tree_row" && e.geometry) {
+      const pts = e.geometry.map((p) => toXY(p.lon, p.lat));
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, ay] = pts[k], [bx, by] = pts[k + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 8));
+        for (let j = 0; j < n; j++) trees.push(q(ax + ((bx - ax) * j) / n), q(ay + ((by - ay) * j) / n));
+      }
+      continue;
+    }
+    const kind = GREEN_KIND[t.leisure] ?? GREEN_KIND[t.landuse] ?? GREEN_KIND[t.natural];
+    if (kind == null) continue;
+    const ringsOf = e.geometry ? [e.geometry] : (e.members || []).filter((m) => m.role === "outer" && m.geometry).map((m) => m.geometry);
+    for (const g of ringsOf) {
+      if (!closed(g)) continue;
+      const pts = g.map((p) => toXY(p.lon, p.lat));
+      let a = 0;
+      for (let k = 0; k < pts.length - 1; k++) a += pts[k][0] * pts[k + 1][1] - pts[k + 1][0] * pts[k][1];
+      if (Math.abs(a) / 2 < 20) continue;
+      green.push({ p: pts.slice(0, -1).flatMap(([x, y]) => [q(x), q(y)]), k: kind });
+    }
+  }
+  writeFileSync(file, JSON.stringify({ ...site, green, trees, greenBaked: new Date().toISOString().slice(0, 10) }));
+  console.log(id, "green", green.filter((g) => g.k === 0 || g.k === 3).length, "water", green.filter((g) => g.k === 1).length, "pitches", green.filter((g) => g.k === 2).length, "trees", trees.length / 2);
+}
 for (let i = 0; i < zones.features.length; i++) {
   const f = zones.features[i];
   const id = `y9-${i}`;
@@ -73,6 +141,8 @@ for (let i = 0; i < zones.features.length; i++) {
   index.push({ id, subzone: f.properties.subzone, areaKm2: f.properties.areaKm2, origin, bbox: [lon0, lat0, lon1, lat1] });
   if (only.length && !only.includes(i)) continue;
   const file = new URL(`${id}.json`, outDir);
+  if (streetMode) { await bakeStreet(id, file, toXY, lat0, lon0, lat1, lon1, cos0); continue; }
+  if (greenMode) { await bakeGreen(id, file, toXY, lat0, lon0, lat1, lon1, cos0); continue; }
   if (!only.length && existsSync(file)) continue;
 
   const dLat = MARGIN_M / 110574, dLon = MARGIN_M / (111320 * cos0);

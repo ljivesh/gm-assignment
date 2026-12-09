@@ -1,11 +1,19 @@
-// Baked site data: the ย.9 zone outlines, and each block's real buildings, roads and rail stations.
-import { distPtSeg, pointInRing, type LngLat, type Pt, type Ring } from "../core/geom";
+// Baked site data: the ย.9 zone outlines, and each block's real buildings, roads, rail stations and green space.
+import { centroid, distPtSeg, intersectShapes, orient, pointInRing, shapeArea, unionShapes, type LngLat, type Pt, type Ring, type Shape } from "../core/geom";
 
 export type ZoneBlock = { id: string; subzone: string; origin: LngLat; rings: LngLat[][] };
 export type SiteBuilding = { ring: Ring; h: number; guessed: boolean; cx: number; cy: number };
 export type SiteRoad = { line: Pt[]; w: number; est: boolean; kind: string; name: string; elevated: boolean };
 export type SiteStation = { x: number; y: number; name: string };
-export type Site = { id: string; zone: Ring[]; buildings: SiteBuilding[]; roads: SiteRoad[]; stations: SiteStation[] };
+/** Mapped open ground. `wooded` marks parks, gardens and woods, which usually carry trees. */
+export type SiteGreen = { ring: Ring; kind: "green" | "water" | "pitch"; wooded: boolean };
+export type Site = {
+  id: string; zone: Ring[]; buildings: SiteBuilding[]; roads: SiteRoad[]; stations: SiteStation[];
+  /** Null when the block was baked without green data. */
+  green: SiteGreen[] | null; trees: Pt[];
+  /** Mapped traffic signals and pedestrian crossings. */
+  signals: Pt[]; crossings: Pt[];
+};
 
 type IndexEntry = { id: string; subzone: string; origin: LngLat };
 type ZoneFeature = { properties: { id: string; subzone: string }; geometry: { type: string; coordinates: unknown } };
@@ -42,7 +50,12 @@ type RawSite = {
   buildings: { p: number[]; h: number; g: number }[];
   roads: { p: number[]; w: number; e: number; k: string; n: string; b: number }[];
   stations: { x: number; y: number; n: string }[];
+  green?: { p: number[]; k: number }[];
+  trees?: number[];
+  signals?: number[];
+  crossings?: number[];
 };
+const GREEN_KINDS = ["green", "water", "pitch", "green"] as const;
 const cache = new Map<string, Promise<Site | null>>();
 
 export function loadSite(id: string): Promise<Site | null> {
@@ -75,6 +88,10 @@ function decode(raw: RawSite): Site {
     }),
     roads: raw.roads.map((r) => ({ line: pts(r.p), w: r.w, est: !!r.e, kind: r.k, name: r.n, elevated: !!r.b })),
     stations: raw.stations.map((s) => ({ x: s.x, y: s.y, name: s.n })),
+    green: raw.green ? raw.green.map((g) => ({ ring: pts(g.p), kind: GREEN_KINDS[g.k] ?? "green", wooded: g.k === 3 })) : null,
+    trees: pts(raw.trees ?? []),
+    signals: pts(raw.signals ?? []),
+    crossings: pts(raw.crossings ?? []),
   };
 }
 
@@ -135,4 +152,20 @@ export function nearestStation(plot: Ring, site: Site | null): { name: string; d
     if (!best || d < best.dist) best = { name: s.name, dist: d };
   }
   return best;
+}
+
+/**
+ * Share of the ground within `radius` metres of the plot that is mapped as park, garden, grass or woodland.
+ * Overlapping shapes count once; water and sports pitches are left out. Null when the block has no green data.
+ */
+export function greenShare(plot: Ring, site: Site | null, radius = 500): { share: number; area: number } | null {
+  if (!site || !site.green || plot.length < 3) return null;
+  const c = centroid(plot);
+  const circle: Shape = [Array.from({ length: 96 }, (_, i) => ({ x: c.x + radius * Math.cos((i / 96) * 2 * Math.PI), y: c.y + radius * Math.sin((i / 96) * 2 * Math.PI) }))];
+  const near = site.green.filter((g) => g.kind === "green" && g.ring.some((p) => Math.abs(p.x - c.x) < radius && Math.abs(p.y - c.y) < radius));
+  // A corner test alone would miss a park that swallows the whole circle.
+  const around = site.green.filter((g) => g.kind === "green" && !near.includes(g) && pointInRing(c, g.ring));
+  const green = unionShapes([...near, ...around].map((g) => orient(g.ring)));
+  const area = shapeArea(intersectShapes(green, circle));
+  return { share: area / shapeArea(circle), area };
 }

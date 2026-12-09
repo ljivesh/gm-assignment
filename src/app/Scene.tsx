@@ -91,7 +91,8 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
   const homes = useDisposable(() => use("homes"), [near]);
   const business = useDisposable(() => use("business"), [near]);
   const civic = useDisposable(() => use("civic"), [near]);
-  const elevated = useDisposable(() => flyoverGeometry(near.elevated, near.ground, 9), [near]);
+  const elevated = useMemo(() => flyoverGeometry(near.elevated, near.ground, 9), [near]);
+  useEffect(() => () => { elevated.structure.dispose(); elevated.surface.dispose(); elevated.marks.dispose(); }, [elevated]);
   const marks = useDisposable(() => {
     const cx = cellX * 120, cy = cellY * 120;
     return roadMarkings(near.ground.filter((r) => r.line.some((p) => Math.hypot(p.x - cx, p.y - cy) < 300)), 0.06);
@@ -123,7 +124,9 @@ function Context({ site, plot }: { site: Site; plot: Ring }) {
       <Trees points={trees} />
       <mesh geometry={ground} receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} {...back(3)} /></mesh>
       <mesh geometry={marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
-      <mesh geometry={elevated} castShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={elevated.structure} castShadow receiveShadow><meshStandardMaterial color={C.elevatedRoad} roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={elevated.surface} castShadow receiveShadow><meshStandardMaterial color={C.road} roughness={1} side={THREE.DoubleSide} /></mesh>
+      <mesh geometry={elevated.marks}><meshBasicMaterial color={C.marking} side={THREE.DoubleSide} /></mesh>
       <mesh geometry={buildings.walls} castShadow receiveShadow><meshStandardMaterial vertexColors map={facade("neighbour")} roughness={0.95} side={THREE.DoubleSide} dispose={null} /></mesh>
       <mesh geometry={buildings.roofs} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.95} side={THREE.DoubleSide} /></mesh>
     </>

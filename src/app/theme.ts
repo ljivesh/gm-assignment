@@ -19,7 +19,7 @@ export const THEME = {
     skyTop: "#dbe4ec",
     ground: "#eceae5",
     road: "#c6c8ca",
-    elevatedRoad: "#b3b1ad",
+    elevatedRoad: "#d8d4cb",
     trunk: "#8c7b6b",
     /** Surrounding buildings with a recorded height, and with an estimated one. */
     building: "#e2e2e2",

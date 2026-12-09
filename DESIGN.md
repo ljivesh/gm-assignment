@@ -25,7 +25,7 @@ colors:
     sky-top: "#dbe4ec"
     ground: "#eceae5"
     road: "#c6c8ca"
-    elevated-road: "#b3b1ad"
+    elevated-road: "#d8d4cb"
     building: "#e2e2e2"
     building-estimated: "#f2f2f2"
     plot: "#ffffff"

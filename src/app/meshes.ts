@@ -258,8 +258,9 @@ export function roadsGeometry(roads: SiteRoad[], y: number): THREE.BufferGeometr
  * where the mapped bridge ends on a ground road. The map gives the line and that it is a bridge; the deck height,
  * ramp length and piers are illustration.
  */
-export function flyoverGeometry(roads: SiteRoad[], ground: SiteRoad[], H: number): THREE.BufferGeometry {
-  const pos: number[] = [];
+export function flyoverGeometry(roads: SiteRoad[], ground: SiteRoad[], H: number): { structure: THREE.BufferGeometry; surface: THREE.BufferGeometry; marks: THREE.BufferGeometry } {
+  const pos: number[] = [], top: number[] = [], paint: number[] = [];
+  const tri = (out: number[], a: number[], b: number[], c: number[], d: number[]) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
   const T = 1.3, PARAPET = 1, RAMP = 80, STEP = 8, PIER = 30;
   const key = (p: Pt) => `${Math.round(p.x * 2)},${Math.round(p.y * 2)}`;
   const onGround = new Set<string>();
@@ -302,7 +303,16 @@ export function flyoverGeometry(roads: SiteRoad[], ground: SiteRoad[], H: number
     const under = (h: number) => (h - T < 2.5 ? 0 : h - T);
     for (let i = 0; i < pts.length - 1; i++) {
       const j = i + 1, hi = hs[i] + 0.06, hj = hs[j] + 0.06;
-      quad(at(left[i], hi), at(right[i], hi), at(right[j], hj), at(left[j], hj));
+      tri(top, at(left[i], hi), at(right[i], hi), at(right[j], hj), at(left[j], hj));
+      // Paint: a solid line inside each parapet and a dashed centre line, as on the roads below.
+      const mix = (a: number[], b: number[], t: number) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const strip = (t0: number, t1: number, k0: number, k1: number) => {
+        const p = (k: number, t: number) => at(mix(mix(left[i], left[j], k), mix(right[i], right[j], k), t), hi + (hj - hi) * k + 0.05);
+        tri(paint, p(k0, t0), p(k0, t1), p(k1, t1), p(k1, t0));
+      };
+      const e = 0.6 / r.w, lw = 0.14 / r.w, len = dist[j] - dist[i] || 1;
+      strip(e, e + lw, 0, 1); strip(1 - e - lw, 1 - e, 0, 1);
+      strip(0.5 - lw / 2, 0.5 + lw / 2, 0, Math.min(1, 3 / len));
       if (under(hi) > 0 || under(hj) > 0) quad(at(left[i], under(hi)), at(right[i], under(hi)), at(right[j], under(hj)), at(left[j], under(hj)));
       for (const side of [left, right]) quad(at(side[i], under(hi)), at(side[j], under(hj)), at(side[j], hj + PARAPET), at(side[i], hi + PARAPET));
     }
@@ -322,10 +332,13 @@ export function flyoverGeometry(roads: SiteRoad[], ground: SiteRoad[], H: number
       for (let k = 0; k < 4; k++) quad(at(c[k], 0), at(c[(k + 1) % 4], 0), at(c[(k + 1) % 4], top), at(c[k], top));
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
+  const geo = (a: number[]) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(a, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  return { structure: geo(pos), surface: geo(top), marks: geo(paint) };
 }
 
 /** Zebra crossings: white stripes laid across the full width of the road nearest each crossing point. */

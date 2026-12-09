@@ -109,6 +109,30 @@ components:
     textColor: "{colors.text}"
     rounded: "{rounded.control}"
     padding: 12px
+  page:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+  stat-block:
+    backgroundColor: "{colors.subtle}"
+    rounded: "{rounded.control}"
+    padding: 12px
+  help-text:
+    textColor: "{colors.text-secondary}"
+    typography: "{typography.caption}"
+  badge-pass:
+    textColor: "{colors.ok-ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+  badge-fail:
+    textColor: "{colors.fail}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.pill}"
+  toolbar-item-space-on:
+    textColor: "{colors.space-ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: 28px
   scene-label-road:
     backgroundColor: "{colors.brand-ink}"
     textColor: "{colors.on-primary}"
@@ -119,6 +143,8 @@ components:
 # Plot study design language
 
 This file is the source of truth for how the tool looks. The tokens above are mirrored in two places and nowhere else: `src/index.css` (CSS variables and the type utilities) and `src/app/theme.ts` (the map layers and the 3D scene, which cannot read CSS variables). Change a value here first, then in those two files.
+
+Linting: `npx @google/design.md lint DESIGN.md` reports no errors. It does warn that some colours are not referenced by a component. Those are the border colours, the mark colours (`brand`, `space`, `ok`), `zone` and the `scene` group: they colour lines, icons, map layers and 3D materials, which the format's component properties (background, text, typography, radius, size) cannot express. Their use is defined in the Colors section below.
 
 It follows the [DESIGN.md format](https://github.com/google-labs-code/design.md) (alpha), [WCAG 2.2 level AA](https://www.w3.org/TR/WCAG22/), the naming style of the [Design Tokens Format 2025.10](https://www.designtokens.org/tr/2025.10/), and IBM Carbon's guidance for dense, task-focused ("productive") interfaces.
 

@@ -66,7 +66,7 @@ export default function TopBar(p: { step: Step; reach: number; canCopy: boolean;
       <div className="flex shrink-0 items-center gap-2">
         <Button variant="ghost" size="sm" onClick={p.onExample}>Example</Button>
         <Button variant="outline" size="sm" onClick={copy} disabled={!p.canCopy}><Link2 />{copied ? "Copied" : "Copy link"}</Button>
-        <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex"><a href="/writeup">Method</a></Button>
+        <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex"><a href="/method/index.html">Method</a></Button>
       </div>
     </header>
   );

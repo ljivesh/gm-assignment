@@ -133,7 +133,7 @@ export default function LeftPanel(p: Props) {
       </Section>
 
       <footer className="mt-auto p-4 type-caption text-muted-foreground">
-        A first-pass study, not a permit check. Surroundings © OpenStreetMap contributors. <a className="underline underline-offset-2 hover:text-foreground" href="/writeup">Method and limits</a>
+        A first-pass study, not a permit check. Surroundings © OpenStreetMap contributors. <a className="underline underline-offset-2 hover:text-foreground" href="/method/index.html">Method and limits</a>
       </footer>
     </aside>
   );

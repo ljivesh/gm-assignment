@@ -1,4 +1,4 @@
-// Renders WRITEUP.md to public/writeup/index.html so it is served at /writeup.
+// Renders WRITEUP.md to /writeup (the application write-up) and METHOD.md to /method (how the tool works and its limits).
 // The page follows DESIGN.md: same fonts, colours and type scale as the tool, sized up for long reading.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { marked } from "marked";
@@ -37,9 +37,15 @@ td:first-child{white-space:nowrap;color:var(--text2)}
 @media(max-width:640px){main{margin:0;padding:24px 16px;border:0;border-radius:0}nav{margin:16px 16px 12px}td:first-child{white-space:normal}}
 `.trim();
 
-const md = readFileSync(new URL("../WRITEUP.md", import.meta.url), "utf8");
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Write-up · Plot study</title>
+const page = (file, title, dir) => {
+  const md = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} · Plot study</title>
 <style>${css}</style>
 </head><body><nav><a href="/">← Plot study</a></nav><main>${marked.parse(md)}</main></body></html>`;
-writeFileSync(new URL("index.html", out), html);
-console.log("writeup -> public/writeup/index.html");
+  const to = new URL(`../public/${dir}/`, import.meta.url);
+  mkdirSync(to, { recursive: true });
+  writeFileSync(new URL("index.html", to), html);
+  console.log(`${file} -> public/${dir}/index.html`);
+};
+page("WRITEUP.md", "Write-up", "writeup");
+page("METHOD.md", "Method and limits", "method");

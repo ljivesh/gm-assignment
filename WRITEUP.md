@@ -12,36 +12,70 @@ https://github.com/ljivesh/gm-assignment
 
 ### What I understood
 
+A developer who owns land in Bangkok wants one answer before paying an architect: how much can I build here, how tall, and what stops me. The rules that decide it sit in three Thai documents (the 2013 Comprehensive Plan regulation, the Bangkok Building Control Ordinance 2001 and Ministerial Regulation 33), and they interact: the zone sets the floor area ratio and open space, but the width of the road and the size of the building decide the setbacks, the height and whether a large building is allowed at all. So the tool has to take a real plot outline on a map, apply every rule it can prove from the text, show the space that is left, and say plainly which rules it did not check. I knew nothing about this domain at the start, so the first hours went into learning it and finding the primary texts.
+
 ### What I did, and why
 
+- **One zone, ย.9** (high-density residential, FAR 7, open space 4.5% of floor area). A condo is allowed without conditions there, while a hotel, office or shop depends on the road width and the distance to a station, so changing the building type changes the answer.
+- **Rules from the Thai originals.** Secondary sources disagreed on the road-width thresholds, so every value in the tool cites its clause. The 2013 plan is used because the 4th revision is still a draft.
+- **Flow:** draw the plot on the map, mark the road edges and widths, pick a type, get results. The results open with "Most you can build" and the one thing holding it back, then two or three designs, each with a pass/fail checklist, a floor-by-floor area schedule and a side-by-side comparison.
+- **Real site in 3D:** OpenStreetMap buildings, roads, stations, parks and water around the plot, with a sun study for shadows.
+- **Honesty rules.** A rule that is not checked is listed as "not checked", never as a pass. A plot outside ย.9 gets no result. Estimates (road widths, neighbour heights, unit counts) are labelled as estimates. Anything illustrative in the scene (traffic, people, trees inside parks) is declared in the Key and on the [method page](https://gm.menma.me/method). The tool warns when a marked road edge has no mapped road beside it or a mapped road runs through the plot.
+
 ### Technical decisions, and why
-<!-- The stack, how the allowed space is worked out, where the site data comes from, how it stays smooth. -->
+
+- **Stack:** a static site: Vite, React, TypeScript, React Three Fiber, MapLibre with OpenFreeMap tiles, Clipper2 for polygon maths, Tailwind and shadcn/ui, Vitest. No server, database or login. Every calculation runs in the browser, so results update while a corner is dragged, and a study is shared through its link. Docker and nginx, deployed by Dokploy on push.
+- **Allowed space:** the plot minus a round-ended strip along every edge (road setback or side setback), then, metre by metre of height, minus the band the road height rule removes. It runs on an integer grid in a frame centred on the plot, so it works for concave outlines and returns "nothing fits" instead of failing. Floor plates are cut from the same polygons, so the floor areas add up by construction. Two building classes are computed side by side (under 23 m and 10,000 m², and tall or extra-large), because Regulation 33 changes the setbacks at those thresholds.
+- **Site data:** Bangkok's planning server blocks requests from outside Thailand, so the ย.9 boundaries come from another candidate's public repo, used for location only and checked first against the regulation and against OpenStreetMap lines. Surroundings are OpenStreetMap, downloaded once per block and served as static files, so the demo does not depend on a third-party API.
+- **Smooth:** the site data is prepared ahead per block; facades are drawn in code from cached tiles, not photo textures; the 3D view stays mounted and paused between steps instead of being rebuilt; moving traffic can be switched off and starts off under reduced-motion settings.
+- **Tests:** 71 unit tests on the rules, the allowed space and the site helpers.
 
 ### What's still wrong, and what I'd do next
 
-## 4. Transcripts
-<!-- A short note above the links: what the AI missed, how I knew, what made me catch it, how I researched it. -->
+- **Not modelled:** floor-area bonuses (plan cl. 51 to 57), parking, environmental assessment, special local ordinances. They show as "not checked". Parking is the first thing I would add, because it changes the real yield.
+- **Road widths are estimates** by road class and must be confirmed by the user; the right source is the city's road data or a survey.
+- **Zone boundaries are second-hand.** I would replace them with the city's own data from inside Thailand.
+- **One building per plot**, and a tower stops at 60 floors. Large plots need several buildings and the spacing rules between them.
+- **Strict readings:** every road a plot faces limits the height, which can understate what is allowed.
+- **No address search**, and the phone-width layout was not tested. The road warnings, the comparison tab and the flyover drawing were checked on the development build, not again on the live site.
+- **Next:** the 4th revision of the plan when it comes into force, more zones, and a review of the rule readings by a Thai architect.
 
-<!-- Two or three raw transcripts, starting with the session that started the assignment. -->
+## 4. Transcripts
+
+**What the AI missed, and how I caught it.**
+
+- **Where the definitions came from.** After the first research pass I asked "where did we get all these definitions?". The road-width thresholds had come from secondary sources that disagreed with each other, so I had every value re-taken from the Thai originals.
+- **Unverified data.** The city's planning server could not be reached from outside Thailand, and the AI proposed using another candidate's public repo for the zone boundaries. I asked for that data to be verified before use; it was checked against the regulation's FAR and open-space values and against OpenStreetMap roads, canals and rail lines.
+- **Things only visible on screen.** The tests passed while the product was wrong in ways I only saw by using it: fonts, icons and colours had drifted apart across panels; every building type produced the same designs; the sun was drawn absurdly close; there were shadows but no sunlight; ground with no map data looked like vacant land; an expressway ramp was a flat sheet in the air. Each of these came from me looking at the screen, sending a screenshot or a line, and asking what was actually there.
+- **Its time estimates.** It quoted hours for work it finished in minutes, so I told it to stop planning around them.
+- **What it caught itself, when asked.** I asked it to walk the whole product as a first-time visitor. It found that a large plot never explained why the designs stopped far below FAR 7, and that a made-up road edge was accepted without a warning.
+
+**Transcripts.** The whole assignment ran in one Claude Code session, from connecting to the MCP server and starting the clock, through research and planning, to the build:
+
+- [Session 1, research and planning (readable)](https://gm.menma.me/transcripts/session-1.html)
+- [The same part as the raw session file (.jsonl.gz)](https://gm.menma.me/transcripts/session-1.jsonl.gz)
+
+There is one transcript, not two or three, because I never started a second session. The link covers the session from its first message to 8 Dec 14:23 UTC, when I approved the build plan; the coding that followed is left out, as the brief asks. Nothing is reworded. Screenshots are removed, and the access key, my phone number and one email address are replaced with "[redacted]".
 
 ## 5. My setup
 
-1. **Tools, models and agents I use day to day, and for what:**
-2. **How I run them:**
-3. **Tokens or money per month:**
-4. **Most ambitious thing built mostly with AI, and where the AI broke:**
-5. **How I get up to speed on a new codebase or domain:**
-6. **3D, vision, diffusion, local or open-source models:**
+1. **Tools, models and agents I use day to day, and for what:** Claude Code is my main tool, for research, planning, building and browser checks (this assignment ran on Claude Fable 5.2). I also use Cursor and Codex CLI.
+2. **How I run them:** A `CLAUDE.md` rules file per repo, plan mode before large changes, subagents for research, and MCP servers (here: General Machines and Claude in Chrome for checking the live site; at KDK Softwares: Zoho Projects, Cliq and WorkDrive). I write my own skills: a `/bugfix` command used in 12 KDK repositories that takes a Zoho issue through tracing, reproduction, fix and PR with approval pauses, and a set of job-search skills (`yc-startup-research`, `ats-job-apply`, `linkedin-founder-outreach`) where every external action waits for my approval. Deploys go through a Dokploy skill.
+3. **Tokens or money per month:** I am on a Team plan for Claude, a flat price per seat, so I do not track tokens.
+4. **Most ambitious thing built mostly with AI, and where the AI broke:** A set of Claude Code skills for my own job search: one researched and ranked 1,375 companies on YC Work at a Startup, one fills Ashby, Greenhouse, Lever and Workable application forms, and one sends LinkedIn notes to founders after verifying each person and pacing the sends. Every external action waits for my approval. The skills hold personal data, so there is no public link; the closest public example of how I work with AI is this assignment: https://gm.menma.me and the transcript in part 4, which also shows where the AI broke.
+5. **How I get up to speed on a new codebase or domain:** I ask for the basics step by step, then ask where each definition comes from and go to the primary source. In this assignment that meant a plain breakdown of FAR, setbacks and zones first, then the Thai regulations themselves. On a codebase I trace one real request or bug end to end before changing anything.
+6. **3D, vision, diffusion, local or open-source models:** 3D: a customisable, voice-enabled 3D avatar widget for Shopify storefronts at KandidAI, a react-three-fiber orbit viewer in a personal project that is still in progress, and this tool. Vision: multimodal analysis of image and video ads and Instagram posts, and screenshot-based visual checks of storefront changes. Local and open-source: self-hosted model serving and GPU inference tuning, fine-tuning, and running Llama models. No diffusion work yet.
 
 ## 6. My best project
-<!-- One link, and a line on which parts were mine. -->
+
+[Kandid AI](https://kandid.ai), a multi-channel AI commerce platform for Shopify brands (web, WhatsApp and Instagram agents), installed on 40+ stores with about 2 million storefront sessions and 20K+ shopper interactions a month. I joined as the sole developer and built it with the CTO: the SaaS control plane, the streaming agent runtime (RAG, tool calling, memory, cart and order actions, human handoff), the storefront widget and Shopify extensions, analytics, and the infrastructure and deployment of 10+ services.
 
 ## 7. About me
 
-- **Who I am:**
+- **Who I am:** I'm an engineer from Jaipur with a B.Tech in AI and Machine Learning (2025). For three years, from August 2023 to August 2026, I was the founding engineer at KandidAI, where I joined as the sole developer, built the products with the CTO and later hired and led interns. After that I worked at KDK Softwares on tax-filing software across Go, React and desktop connectors, and built their Claude Code bug-fix workflow. I'm now looking for a founding-team role.
 - **Links:** [Résumé](https://menma.me/resume) · [LinkedIn](https://linkedin.com/in/jivesh-lakhani) · [GitHub](https://github.com/ljivesh)
-- **Projects:**
-- **Anything else:**
+- **Projects:** Kandid AI agents, Dynamic Shopify Storefronts (ad-specific landing pages built by a page agent), AgentSDR (AI sales development) and LinkBird (LinkedIn outreach); details are on the résumé. Public repos: [3DAvatarVideoGenerator](https://github.com/ljivesh/3DAvatarVideoGenerator) (text to talking 3D avatar video in react-three-fiber), [planetary-defense](https://github.com/ljivesh/planetary-defense) (near-Earth asteroid dashboard, in progress), [care-concierge](https://github.com/ljivesh/care-concierge) (LangGraph and FastAPI).
+- **Anything else:** I can work Bangalore / hybrid.
 
 ## Appendix: decisions log
 No questions are answered, so each call is written down here with the time it was made (UTC).
@@ -90,5 +124,6 @@ No questions are answered, so each call is written down here with the time it wa
 | 2026-12-09 09:48 | Elevated roads are drawn as bridges: a deck with thickness and parapets on piers, sloping down as a ramp where the mapped bridge ends on a ground road. Short bridges with both ends on the ground stay low. | Jivesh's screenshot on Charoen Rat Road showed the expressway off-ramp as a flat sheet hanging 11 m up and stopping dead beside the plot. The map gives the line and that it is a bridge; deck height (9 m), ramp length and piers are illustration and the method page says so. |
 | 2026-12-09 09:50 | A "Compare" tab puts the designs side by side (floor area, share of allowed, FAR, floors, height, open ground, yield, checks passed); clicking a name selects that design. A plot whose outline crosses itself shows no area and no fill, only the message and the corners to fix. | Choosing between designs meant clicking each card and remembering numbers. The table computes nothing new; it lays out what the cards and checklists already hold. A crossed outline used to show "0 m²" and a stray grey shape, which read as a result. |
 | 2026-12-09 09:57 | The flyover deck is surfaced like the roads below it: the same asphalt colour, a solid line inside each parapet and a dashed centre line, with the parapets, underside and piers in a lighter concrete. | Jivesh: "flyover still does not look like roads". The bridge shape was right but it was one flat grey, so it read as a slab. No traffic is drawn on it. |
+| 2026-12-10 03:45 | Transcript published as one file covering research and planning only (to 8 Dec 14:23 UTC), with screenshots removed and the access key, phone number and one email address redacted. | The whole assignment was one session. The brief asks for research and planning, not coding, and the key must stay private. |
 
 Times from 14:25 on are to the nearest five minutes.
